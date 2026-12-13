@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.1
+
 - `$` and `/` list the agent's skills again on T3 0.1.15, which sends a folder's skills only to a client that asks. tr3x now asks, as T3's own chat does.
 - **Pictures an agent sends show in more places** ([#60](https://github.com/macnason/tr3x/issues/60)). An image inside a sentence or a list item draws under its line, and the words stay. Titles, `<paths with spaces>`, `%20`, `~/` and `file://` work too.
 - GIF and WebP pictures draw, converted to PNG first.
