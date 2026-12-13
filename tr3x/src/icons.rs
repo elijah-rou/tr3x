@@ -4,7 +4,7 @@
 //! cached as PNG and drawn with kitty graphics, two cells wide and one tall; anything else is
 //! two coloured characters.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use base64::Engine;
@@ -354,21 +354,56 @@ pub async fn provider(provider: &Value, dark: bool) -> Icon {
     }
 }
 
+const PROGRAMS: &[(&str, &str)] = &[
+    ("claudeAgent", "claude"),
+    ("codex", "codex"),
+    ("cursor", "cursor"),
+    ("grok", "grok"),
+    ("pi", "pi"),
+    ("opencode", "opencode"),
+    ("fx", "fx"),
+    ("antigravity", "antigravity"),
+    ("gemini", "gemini"),
+];
+
 /// The name Rex shows a provider's icon for, by T3 provider driver: a thread's pane reports
 /// it as OSC 7501's `app`, so the window takes that provider's icon and name.
 pub fn program_name(driver: &str) -> Option<&'static str> {
-    Some(match driver {
-        "claudeAgent" => "claude",
-        "codex" => "codex",
-        "cursor" => "cursor",
-        "grok" => "grok",
-        "pi" => "pi",
-        "opencode" => "opencode",
-        "fx" => "fx",
-        "antigravity" => "antigravity",
-        "gemini" => "gemini",
-        _ => return None,
-    })
+    PROGRAMS.iter().find(|(d, _)| *d == driver).map(|(_, p)| *p)
+}
+
+/// Validates a Rex `app` name previously produced by `program_name` (or `"t3code"`), so an
+/// environment value can never inject arbitrary text into OSC 7501.
+pub fn known_app(name: &str) -> Option<&'static str> {
+    if name == "t3code" {
+        return Some("t3code");
+    }
+    PROGRAMS.iter().find(|(_, p)| *p == name).map(|(_, p)| *p)
+}
+
+/// A provider instance's resolved Rex `app` name, kept across dozing and restarts while the
+/// pane holds no server config.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeptApp {
+    pub instance: String,
+    pub app: &'static str,
+}
+
+impl KeptApp {
+    /// Encodes as `{app}:{instance}`: `app` is always a whitelisted lowercase identifier, so
+    /// `split_once(':')` preserves colons in custom instance IDs.
+    pub fn encode(&self) -> String {
+        format!("{}:{}", self.app, self.instance)
+    }
+
+    pub fn decode(raw: &str) -> Option<KeptApp> {
+        let (app, instance) = raw.split_once(':')?;
+        let app = known_app(app)?;
+        (!instance.is_empty()).then(|| KeptApp {
+            instance: instance.to_string(),
+            app,
+        })
+    }
 }
 
 /// The driver of a provider instance, from the server config, else the instance id itself.
@@ -381,6 +416,23 @@ pub fn driver_of<'a>(config: Option<&'a Value>, instance: &'a str) -> &'a str {
         })
         .and_then(|p| p["driver"].as_str())
         .unwrap_or(instance)
+}
+
+/// Every provider instance's resolved Rex `app` name, from a T3 `providers` list.
+/// Uses a `BTreeMap` so serialization order is deterministic when diffing over `panes.sock`.
+pub fn apps_from_providers(providers: &[Value]) -> BTreeMap<String, &'static str> {
+    let mut out = BTreeMap::new();
+    for p in providers {
+        let Some(instance) = p["instanceId"].as_str().filter(|i| !i.is_empty()) else {
+            continue;
+        };
+        let driver = p["driver"].as_str().unwrap_or(instance);
+        out.insert(
+            instance.to_string(),
+            program_name(driver).unwrap_or("t3code"),
+        );
+    }
+    out
 }
 
 /// The real tr3x binary, through any provider link this process was started from.
@@ -419,7 +471,9 @@ pub fn replaced() -> bool {
 /// Starts this pane's program again, as it was started, on whatever binary is there now.
 /// Returns only if it couldn't.
 /// `resumed` starts it dozing on the screen it left, which stays as it is.
-pub fn start_again(resumed: bool) {
+/// `app` carries the last resolved provider across the restart while the new process holds no
+/// server config.
+pub fn start_again(resumed: bool, app: Option<&KeptApp>) {
     let mut args = std::env::args_os();
     let Some(program) = args.next() else {
         return;
@@ -433,25 +487,47 @@ pub fn start_again(resumed: bool) {
     } else {
         command.env_remove(RESUMED);
     }
+    if let Some(app) = app {
+        command.env(APP, app.encode());
+    } else {
+        command.env_remove(APP);
+    }
     let _ = command.exec();
 }
 
 /// Set on a pane that started itself again to doze, so it leaves the screen as it was.
 const RESUMED: &str = "TR3X_RESUMED";
+/// Carries `{app}:{instance}` across `start_again` so custom provider instances keep their
+/// icon while the restarted pane holds no server config.
+pub const APP: &str = "TR3X_APP";
 static WAS_RESUMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static RESUMED_APP: std::sync::OnceLock<KeptApp> = std::sync::OnceLock::new();
 
-/// Notes whether this process is a pane that started again to doze. Call before any other
-/// thread starts.
+/// Notes whether this process is a pane that started again to doze, and any provider `app`
+/// carried across the restart. Call before any other thread starts.
 pub fn note_resumed() {
     if std::env::var_os(RESUMED).is_some() {
         WAS_RESUMED.store(true, std::sync::atomic::Ordering::Relaxed);
         // SAFETY: no other thread exists yet.
         unsafe { std::env::remove_var(RESUMED) };
     }
+    if std::env::var_os(APP).is_some() {
+        if let Ok(raw) = std::env::var(APP)
+            && let Some(kept) = KeptApp::decode(&raw)
+        {
+            let _ = RESUMED_APP.set(kept);
+        }
+        // SAFETY: no other thread exists yet.
+        unsafe { std::env::remove_var(APP) };
+    }
 }
 
 pub fn resumed() -> bool {
     WAS_RESUMED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn resumed_app() -> Option<KeptApp> {
+    RESUMED_APP.get().cloned()
 }
 
 /// Draws icons with kitty graphics. Each frame sends each picture again as a file path, which
@@ -540,5 +616,56 @@ mod tests {
         let p = json!({"title": "A", "projectIcon": {"kind": "emoji", "emoji": "🦖"}});
         assert_eq!(chosen(&p), Some(Icon::Text("🦖".into(), 7)));
         assert_eq!(chosen(&json!({"title": "A", "projectIcon": null})), None);
+    }
+
+    #[test]
+    fn kept_app_round_trips_and_rejects_untrusted_values() {
+        for &(driver, app) in PROGRAMS {
+            assert_eq!(program_name(driver), Some(app));
+            assert_eq!(known_app(app), Some(app));
+        }
+        assert_eq!(known_app("t3code"), Some("t3code"));
+        assert_eq!(known_app("claudeAgent"), None);
+        assert_eq!(known_app("evil\x1b]7501"), None);
+
+        let custom = KeptApp {
+            instance: "acp:antigravity:work".into(),
+            app: "antigravity",
+        };
+        assert_eq!(KeptApp::decode(&custom.encode()), Some(custom));
+
+        let claude = KeptApp {
+            instance: "claude-work".into(),
+            app: "claude",
+        };
+        assert_eq!(KeptApp::decode(&claude.encode()), Some(claude));
+
+        let fallback = KeptApp {
+            instance: "muse".into(),
+            app: "t3code",
+        };
+        assert_eq!(KeptApp::decode(&fallback.encode()), Some(fallback));
+
+        assert_eq!(KeptApp::decode("claude"), None);
+        assert_eq!(KeptApp::decode("claude:"), None);
+        assert_eq!(KeptApp::decode("unknown:codex"), None);
+        assert_eq!(KeptApp::decode("evil\x1b]:codex"), None);
+    }
+
+    #[test]
+    fn apps_from_providers_maps_builtin_custom_and_unknown_drivers() {
+        let providers = vec![
+            json!({"instanceId": "claude-work", "driver": "claudeAgent"}),
+            json!({"instanceId": "acp:antigravity:work", "driver": "antigravity"}),
+            json!({"instanceId": "codex", "driver": "codex"}),
+            json!({"instanceId": "muse", "driver": "muse"}),
+            json!({"instanceId": "", "driver": "codex"}),
+        ];
+        let apps = apps_from_providers(&providers);
+        assert_eq!(apps.get("claude-work"), Some(&"claude"));
+        assert_eq!(apps.get("acp:antigravity:work"), Some(&"antigravity"));
+        assert_eq!(apps.get("codex"), Some(&"codex"));
+        assert_eq!(apps.get("muse"), Some(&"t3code"));
+        assert_eq!(apps.len(), 4);
     }
 }

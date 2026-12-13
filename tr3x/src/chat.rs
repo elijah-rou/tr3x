@@ -28,7 +28,7 @@ use t3client::inbox::Limit;
 use t3client::projection::{Applied, ShellState, ThreadState};
 use t3client::transcript::{self, Block, BlockKind};
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use tokio::sync::mpsc;
 
@@ -890,14 +890,39 @@ fn within(text: &str, max: usize) -> String {
     out
 }
 
-/// The `app` Rex knows the provider the thread's next message goes to by, for its icon.
-fn app_of(composer: &crate::compose::Composer) -> &'static str {
-    let instance = composer.next_instance();
-    crate::icons::program_name(crate::icons::driver_of(
-        composer.config.as_deref(),
-        &instance,
-    ))
-    .unwrap_or("t3code")
+/// Resolves Rex's OSC 7501 `app` for `instance`, using `config` when the pane holds it, else
+/// sync's per-environment `apps` map (`instanceId -> app`), else the last resolved value for
+/// the same instance, else `program_name(instance)` directly. Updates `kept` whenever a
+/// non-empty instance resolves so a later missing instance can't resurrect a stale provider.
+fn resolve_app(
+    config: Option<&Value>,
+    apps: &BTreeMap<String, &'static str>,
+    instance: Option<&str>,
+    kept: &mut Option<crate::icons::KeptApp>,
+) -> &'static str {
+    let Some(instance) = instance.filter(|i| !i.is_empty()) else {
+        return kept.as_ref().map_or("t3code", |k| k.app);
+    };
+    let app = if let Some(config) = config {
+        crate::icons::program_name(crate::icons::driver_of(Some(config), instance))
+            .unwrap_or("t3code")
+    } else if let Some(&app) = apps.get(instance) {
+        app
+    } else if let Some(k) = kept.as_ref().filter(|k| k.instance == instance) {
+        return k.app;
+    } else {
+        crate::icons::program_name(instance).unwrap_or("t3code")
+    };
+    match kept {
+        Some(k) if k.instance == instance => k.app = app,
+        _ => {
+            *kept = Some(crate::icons::KeptApp {
+                instance: instance.to_string(),
+                app,
+            });
+        }
+    }
+    app
 }
 
 /// What the working run is doing now, in a few words: its latest tool call as its row reads
@@ -1831,11 +1856,18 @@ fn give_back_memory() {
 }
 
 /// The provider Rex's icon names, kept for while the pane holds no config.
-fn app_now(composer: &Composer, kept: &mut &'static str) -> &'static str {
-    if composer.config.is_some() {
-        *kept = app_of(composer);
-    }
-    kept
+fn app_now(
+    composer: &Composer,
+    thread: Option<&Value>,
+    apps: &BTreeMap<String, &'static str>,
+    kept: &mut Option<crate::icons::KeptApp>,
+) -> &'static str {
+    resolve_app(
+        composer.config.as_deref(),
+        apps,
+        composer.next_instance(thread),
+        kept,
+    )
 }
 
 async fn event_loop(
@@ -1873,7 +1905,8 @@ async fn event_loop(
     if role == Role::Reply {
         composer.share = 1.0;
     }
-    let mut app = app_of(&composer);
+    let mut app = crate::icons::resumed_app();
+    let mut apps: BTreeMap<String, &'static str> = BTreeMap::new();
     // Reply alone, without sync, reads no shell: the `/` menu's project folders come from T3.
     if role == Role::Reply && sync_notes.is_none() {
         composer.slash.fetch_roots(client.clone());
@@ -2001,7 +2034,12 @@ async fn event_loop(
                 pane.set_folder(&shell, t3client::inbox::find_thread(&shell, thread_id), here);
                 if role != Role::Reply {
                     let thread = t3client::inbox::find_thread(&shell, thread_id);
-                    pane.set_status(&shell, thread, composer.state.as_ref(), app_now(&composer, &mut app));
+                    pane.set_status(
+                        &shell,
+                        thread,
+                        composer.state.as_ref(),
+                        app_now(&composer, thread, &apps, &mut app),
+                    );
                 }
             },
             Some(ok) = fitted.recv() => if let Some(fit) = fit.as_mut() {
@@ -2021,6 +2059,11 @@ async fn event_loop(
                     }
                 }
                 composer.done(event);
+                if config && role != Role::Reply {
+                    let thread = t3client::inbox::find_thread(&shell, thread_id);
+                    let state = (!dozing).then_some(composer.state.as_ref()).flatten();
+                    pane.set_status(&shell, thread, state, app_now(&composer, thread, &apps, &mut app));
+                }
                 // A config that changes nothing Reply shows draws nothing: T3 sends one each
                 // time a provider's status is checked.
                 reply |= !config || shown.is_none() || composer.config_shown() != shown;
@@ -2144,13 +2187,26 @@ async fn event_loop(
                         shell = slice;
                         let thread = t3client::inbox::find_thread(&shell, thread_id);
                         let state = (!dozing).then_some(composer.state.as_ref()).flatten();
-                        pane.set_status(&shell, thread, state, app_now(&composer, &mut app));
+                        pane.set_status(&shell, thread, state, app_now(&composer, thread, &apps, &mut app));
                         if dozing {
                             pane.set_title(
                                 thread.and_then(|t| t["title"].as_str()),
                                 thread.and_then(|t| project_name(&shell, t)),
                             );
                         }
+                    }
+                }
+                Some(Note::Apps(map)) => {
+                    apps = map;
+                    if role != Role::Reply {
+                        let thread = t3client::inbox::find_thread(&shell, thread_id);
+                        let state = (!dozing).then_some(composer.state.as_ref()).flatten();
+                        pane.set_status(
+                            &shell,
+                            thread,
+                            state,
+                            app_now(&composer, thread, &apps, &mut app),
+                        );
                     }
                 }
                 Some(Note::Visible(on)) => {
@@ -2184,6 +2240,10 @@ async fn event_loop(
                 Some(Note::Draft) => if composer.reload_draft() {
                     reply = true;
                     dirty = true;
+                    if role != Role::Reply && composer.state.is_none() {
+                        let thread = t3client::inbox::find_thread(&shell, thread_id);
+                        pane.set_status(&shell, thread, None, app_now(&composer, thread, &apps, &mut app));
+                    }
                 },
                 Some(Note::Check) => stale |= crate::icons::replaced(),
                 Some(Note::Lost) | None => {
@@ -2232,7 +2292,7 @@ async fn event_loop(
                         dirty = true;
                     }
                     let state = (!dozing).then_some(composer.state.as_ref()).flatten();
-                    pane.set_status(&shell, thread, state, app_now(&composer, &mut app));
+                    pane.set_status(&shell, thread, state, app_now(&composer, thread, &apps, &mut app));
                 }
                 if role != Role::Conversation && composer.usage_moved() {
                     reply = true;
@@ -2259,7 +2319,7 @@ async fn event_loop(
                 if role != Role::Reply {
                     let thread = t3client::inbox::find_thread(&shell, thread_id);
                     let state = (!dozing).then_some(composer.state.as_ref()).flatten();
-                    pane.set_status(&shell, thread, state, app_now(&composer, &mut app));
+                    pane.set_status(&shell, thread, state, app_now(&composer, thread, &apps, &mut app));
                 }
             }
             // Clicks come back once the wheel has rested, for the buttons.
@@ -2288,7 +2348,7 @@ async fn event_loop(
                         out("\x1b[?1049l");
                     }
                     let _ = crossterm::terminal::disable_raw_mode();
-                    crate::icons::start_again(true);
+                    crate::icons::start_again(true, app.as_ref());
                     // Still here: it couldn't start again, so it dozes as it is.
                     let _ = crossterm::terminal::enable_raw_mode();
                     clicking = false;
@@ -2332,7 +2392,7 @@ async fn event_loop(
             }
             let _ = crossterm::terminal::disable_raw_mode();
             // A dozing pane starts again dozing, on the screen as it is.
-            crate::icons::start_again(dozing);
+            crate::icons::start_again(dozing, app.as_ref());
             // Still here: it couldn't start again, so it carries on as it was.
             let _ = crossterm::terminal::enable_raw_mode();
             pane.reflow = true;
@@ -2382,7 +2442,12 @@ async fn event_loop(
                 s.thread()["title"].as_str(),
                 thread.and_then(|t| project_name(&shell, t)),
             );
-            pane.set_status(&shell, thread, Some(s), app_now(&composer, &mut app));
+            pane.set_status(
+                &shell,
+                thread,
+                Some(s),
+                app_now(&composer, thread, &apps, &mut app),
+            );
             text.push_str(&pane.draw(s, thread));
             dirty = false;
         }
@@ -3472,6 +3537,122 @@ mod tests {
         assert_eq!(
             clock("2026-10-30T12:00:00.000Z", 0).as_deref(),
             Some("12:00 PM")
+        );
+    }
+
+    #[test]
+    fn resolve_app_preserves_icons_across_doze_and_wake_races() {
+        let config = serde_json::json!({
+            "providers": [
+                {"instanceId": "claude-work", "driver": "claudeAgent"},
+                {"instanceId": "acp:antigravity:work", "driver": "antigravity"},
+                {"instanceId": "codex_personal", "driver": "codex"},
+                {"instanceId": "muse", "driver": "muse"},
+            ]
+        });
+        let empty_apps = BTreeMap::new();
+        let sync_apps = BTreeMap::from([
+            ("claude-work".to_string(), "claude"),
+            ("acp:antigravity:work".to_string(), "antigravity"),
+            ("codex".to_string(), "codex"),
+            ("muse".to_string(), "t3code"),
+        ]);
+
+        // Never-focused background tab (no config, no kept) resolves built-in providers directly,
+        // and resolves custom instances immediately once sync provides the per-env apps map.
+        let mut kept = None;
+        assert_eq!(
+            resolve_app(None, &empty_apps, Some("antigravity"), &mut kept),
+            "antigravity"
+        );
+        assert_eq!(
+            resolve_app(None, &empty_apps, Some("opencode"), &mut kept),
+            "opencode"
+        );
+        assert_eq!(
+            resolve_app(None, &empty_apps, Some("claudeAgent"), &mut kept),
+            "claude"
+        );
+        assert_eq!(
+            resolve_app(None, &empty_apps, Some("muse"), &mut kept),
+            "t3code"
+        );
+
+        let mut bg_custom = None;
+        assert_eq!(
+            resolve_app(None, &sync_apps, Some("claude-work"), &mut bg_custom),
+            "claude"
+        );
+        assert_eq!(
+            resolve_app(
+                None,
+                &sync_apps,
+                Some("acp:antigravity:work"),
+                &mut bg_custom
+            ),
+            "antigravity"
+        );
+
+        // Switching a dozing tab from a custom instance to another provider and back keeps the
+        // custom icon via sync's apps map without waiting for config to reload.
+        assert_eq!(
+            resolve_app(None, &sync_apps, Some("claude-work"), &mut bg_custom),
+            "claude"
+        );
+        assert_eq!(
+            resolve_app(None, &sync_apps, Some("codex"), &mut bg_custom),
+            "codex"
+        );
+        assert_eq!(
+            resolve_app(None, &sync_apps, Some("claude-work"), &mut bg_custom),
+            "claude"
+        );
+
+        // Custom instance resolves with config, survives exec() via KeptApp even without sync,
+        // and ignores config-before-state / missing-instance races.
+        let mut kept = None;
+        assert_eq!(
+            resolve_app(Some(&config), &empty_apps, Some("claude-work"), &mut kept),
+            "claude"
+        );
+        let encoded = kept.as_ref().unwrap().encode();
+        let mut resumed = crate::icons::KeptApp::decode(&encoded);
+        assert_eq!(
+            resolve_app(None, &empty_apps, Some("claude-work"), &mut resumed),
+            "claude"
+        );
+        assert_eq!(
+            resolve_app(Some(&config), &empty_apps, None, &mut resumed),
+            "claude"
+        );
+        assert_eq!(
+            resolve_app(Some(&config), &empty_apps, Some(""), &mut resumed),
+            "claude"
+        );
+
+        // Without sync, switching while dozing updates immediately and never resurrects a stale
+        // provider; an unseen custom instance resets to t3code until config arrives.
+        assert_eq!(
+            resolve_app(None, &empty_apps, Some("opencode"), &mut resumed),
+            "opencode"
+        );
+        assert_eq!(
+            resolve_app(None, &empty_apps, None, &mut resumed),
+            "opencode"
+        );
+        assert_eq!(
+            resolve_app(None, &empty_apps, Some("codex_personal"), &mut resumed),
+            "t3code"
+        );
+        assert_eq!(resolve_app(None, &empty_apps, None, &mut resumed), "t3code");
+        assert_eq!(
+            resolve_app(
+                Some(&config),
+                &empty_apps,
+                Some("codex_personal"),
+                &mut resumed
+            ),
+            "codex"
         );
     }
 }

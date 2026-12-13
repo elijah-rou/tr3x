@@ -150,7 +150,8 @@ fn publish(panes: &Panes, tracks: &BTreeMap<String, Track>, syncer: &Syncer) {
             Some((session, window)) => syncer.active.get(session).map(|a| Some(a == window)),
             None => Some(None),
         };
-        panes.publish(&key, shell.as_ref(), visible);
+        let apps = tracks.get(env).map(|t| &t.apps).filter(|a| !a.is_empty());
+        panes.publish(&key, shell.as_ref(), apps, visible);
     }
 }
 
@@ -1363,10 +1364,56 @@ impl Syncer {
     }
 }
 
+type AppsMap = BTreeMap<String, &'static str>;
+type AppsTx = tokio::sync::mpsc::UnboundedSender<(String, AppsMap)>;
+
+/// Owns a machine's background config watcher; aborts it when the track is dropped or replaced.
+struct ConfigWatch(tokio::task::JoinHandle<()>);
+
+impl Drop for ConfigWatch {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// Follows a machine's provider list, sending its `instanceId -> app` map only when it changes.
+fn watch_apps(env: Arc<Env>, tx: AppsTx) -> ConfigWatch {
+    let id = env.id().to_string();
+    ConfigWatch(tokio::spawn(async move {
+        let mut last: Option<AppsMap> = None;
+        let mut send = |providers: &[Value]| {
+            let map = crate::icons::apps_from_providers(providers);
+            if last.as_ref() != Some(&map) {
+                let _ = tx.send((id.clone(), map.clone()));
+                last = Some(map);
+            }
+        };
+        if let Ok(config) = env.server_config().await {
+            send(t3client::models::providers(&config));
+        }
+        let mut events = env.watch_config();
+        while let Some(event) = events.recv().await {
+            let WatchEvent::Item(item) = event else {
+                continue;
+            };
+            let providers = match item.get("type").and_then(Value::as_str) {
+                Some("snapshot") => item["config"]["providers"].as_array(),
+                Some("providerStatuses") => item["payload"]["providers"].as_array(),
+                _ => None,
+            };
+            if let Some(providers) = providers {
+                send(providers);
+            }
+        }
+    }))
+}
+
 /// What sync knows about one machine's connection.
 #[derive(Default)]
 struct Track {
     shell: ShellState,
+    /// `instanceId -> app` for Rex's OSC 7501 icon, forwarded to panes over `panes.sock`.
+    apps: AppsMap,
     /// Counts the connections: each drop starts the next.
     generation: u64,
     /// The connection whose shell last caught up.
@@ -1382,6 +1429,8 @@ struct Track {
     /// The machine's shell subscription. The track owns it: forgetting the machine, or sync
     /// ending, drops the track and with it the subscription.
     forwarder: Option<Forwarder>,
+    /// The machine's provider-config watcher, aborted when the track is dropped or replaced.
+    config_watch: Option<ConfigWatch>,
 }
 
 impl Track {
@@ -1555,6 +1604,7 @@ fn follow_machines(
     tracks: &mut BTreeMap<String, Track>,
     envs: &[Arc<Env>],
     tx: &Shells,
+    apps: Option<&AppsTx>,
     now: Instant,
 ) -> Vec<String> {
     let mut followed = Vec::new();
@@ -1565,6 +1615,7 @@ fn follow_machines(
                     track.env = Some(env.clone());
                     // Replacing the forwarder ends the old subscription.
                     track.forwarder = Some(Hub::forward(env.clone(), tx.clone()));
+                    track.config_watch = apps.map(|tx| watch_apps(env.clone(), tx.clone()));
                     track.retry_at = None;
                 }
             }
@@ -1576,6 +1627,7 @@ fn follow_machines(
                         down_since: Some(now),
                         env: Some(env.clone()),
                         forwarder: Some(Hub::forward(env.clone(), tx.clone())),
+                        config_watch: apps.map(|tx| watch_apps(env.clone(), tx.clone())),
                         ..Track::default()
                     },
                 );
@@ -1638,9 +1690,10 @@ async fn follow(
         }
     }
     let (tx, mut events) = tokio::sync::mpsc::channel(32);
+    let (apps_tx, mut apps_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut tracks: BTreeMap<String, Track> = BTreeMap::new();
     let started = Instant::now();
-    follow_machines(&mut tracks, hub.envs(), &tx, started);
+    follow_machines(&mut tracks, hub.envs(), &tx, Some(&apps_tx), started);
     let mut stamp = machines_stamp(&hub);
     let mut inbox = Inbox::default();
     let mut dirty = false;
@@ -1753,6 +1806,12 @@ async fn follow(
                 });
                 dirty = true;
             }
+            Some((env, apps)) = apps_rx.recv() => {
+                if let Some(track) = tracks.get_mut(&env) && track.apps != apps {
+                    track.apps = apps;
+                    dirty = true;
+                }
+            }
             Some(heard) = heard.recv() => match heard {
                 Heard::Joined | Heard::Holding => dirty = true,
                 Heard::Settings => {
@@ -1800,7 +1859,7 @@ async fn follow(
             // Reloaded in place: a fresh `Env` has no descriptor until it connects, and only
             // the subscriptions connect, so replacing every machine's left them all unready.
             hub = hub.reload();
-            for name in follow_machines(&mut tracks, hub.envs(), &tx, now) {
+            for name in follow_machines(&mut tracks, hub.envs(), &tx, Some(&apps_tx), now) {
                 eprintln!("tr3x: following {name}");
             }
         }
@@ -2109,7 +2168,7 @@ mod tests {
         let hub = Hub::load(dir.path());
         let (tx, _events) = tokio::sync::mpsc::channel(32);
         let mut tracks = BTreeMap::new();
-        follow_machines(&mut tracks, hub.envs(), &tx, Instant::now());
+        follow_machines(&mut tracks, hub.envs(), &tx, None, Instant::now());
 
         registry.upsert(machine("c"));
         registry
@@ -2120,7 +2179,7 @@ mod tests {
             .origins = vec!["http://127.0.0.1:10".into()];
         store.save_registry(&registry).unwrap();
         let hub2 = hub.reload();
-        let followed = follow_machines(&mut tracks, hub2.envs(), &tx, Instant::now());
+        let followed = follow_machines(&mut tracks, hub2.envs(), &tx, None, Instant::now());
 
         assert_eq!(followed, vec!["c".to_string()]);
         let env_of = |id: &str| tracks[id].env.clone().unwrap();
@@ -3157,6 +3216,7 @@ mod tests {
             &mut tracks,
             &[env_a.clone(), env_b.clone(), env_c.clone()],
             &tx,
+            None,
             Instant::now(),
         );
         assert_eq!(followed, ["a", "b", "c"]);
@@ -3173,13 +3233,13 @@ mod tests {
 
         // Nothing changed: nobody subscribes twice.
         let envs = [env_a.clone(), env_b, env_c.clone()];
-        assert!(follow_machines(&mut tracks, &envs, &tx, Instant::now()).is_empty());
+        assert!(follow_machines(&mut tracks, &envs, &tx, None, Instant::now()).is_empty());
         tokio::time::sleep(Duration::from_millis(300)).await;
         assert_eq!((a.total(), b.total()), (1, 1));
 
         // b is forgotten: its subscription goes, the others stay.
         let envs = [env_a.clone(), env_c.clone()];
-        assert!(follow_machines(&mut tracks, &envs, &tx, Instant::now()).is_empty());
+        assert!(follow_machines(&mut tracks, &envs, &tx, None, Instant::now()).is_empty());
         assert_eq!(tracks.keys().collect::<Vec<_>>(), ["a", "c"]);
         b.live(0).await;
         a.live(1).await;
@@ -3187,7 +3247,7 @@ mod tests {
         // b is paired again: one subscription, though the old one's machine had the same id.
         let envs = [env_a, env_at("b", &b.origin), env_c];
         assert_eq!(
-            follow_machines(&mut tracks, &envs, &tx, Instant::now()),
+            follow_machines(&mut tracks, &envs, &tx, None, Instant::now()),
             ["b"]
         );
         b.live(1).await;

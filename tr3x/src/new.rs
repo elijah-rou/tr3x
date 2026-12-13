@@ -1809,7 +1809,7 @@ pub async fn run(welcome: bool, env: Option<String>, start: Start) -> Result<()>
                     {
                         out(&format!("{}\x1b[?1006l\x1b[?1000l\x1b[?2004l\x1b[?1049l", paste::OFF));
                         let _ = crossterm::terminal::disable_raw_mode();
-                        crate::icons::start_again(false);
+                        crate::icons::start_again(false, None);
                         // Still here: carry on as it was.
                         let _ = crossterm::terminal::enable_raw_mode();
                         out("\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1006h");
@@ -1897,15 +1897,23 @@ pub async fn run(welcome: bool, env: Option<String>, start: Start) -> Result<()>
     if let Some(dir) = &cwd {
         let _ = std::env::set_current_dir(dir);
     }
+    // Carry the launched provider across exec so custom instances show their icon at once.
+    let kept = (!ui.settings.instance.is_empty()).then(|| icons::KeptApp {
+        app: icons::program_name(icons::driver_of(Some(&ui.config), &ui.settings.instance))
+            .unwrap_or("t3code"),
+        instance: ui.settings.instance.clone(),
+    });
     // This pane becomes the conversation.
     drop(ui);
     drop(client);
     crate::scheme::stop();
     use std::os::unix::process::CommandExt;
-    let error = std::process::Command::new(&program)
-        .arg0(&program)
-        .args(["chat", &thread])
-        .exec();
+    let mut command = std::process::Command::new(&program);
+    command.arg0(&program).args(["chat", &thread]);
+    if let Some(app) = kept {
+        command.env(icons::APP, app.encode());
+    }
+    let error = command.exec();
     Err(error.into())
 }
 

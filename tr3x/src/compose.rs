@@ -2175,17 +2175,21 @@ impl Composer {
         }
     }
 
-    /// The provider instance the next message goes to: the thread's, unless a model picked for
-    /// the next message says otherwise. Empty until the thread and config are known.
-    pub(crate) fn next_instance(&self) -> String {
-        let (Some(state), Some(config)) = (self.state.as_ref(), self.config.as_ref()) else {
-            return String::new();
-        };
-        let mut settings = Settings::of_thread(config, state.thread());
-        if let Some(draft) = &self.draft {
-            draft.over(config, &mut settings);
-        }
-        settings.instance
+    /// The provider instance the next message goes to: a held draft's, else the thread's
+    /// (from the live snapshot when loaded, else the shell row). Needs neither `config` nor
+    /// `state` when the shell row or draft already names an instance.
+    pub(crate) fn next_instance<'a>(&'a self, thread: Option<&'a Value>) -> Option<&'a str> {
+        self.draft
+            .as_ref()
+            .and_then(|d| d.model.split_once('/'))
+            .map(|(i, _)| i)
+            .filter(|i| !i.is_empty())
+            .or_else(|| {
+                self.state
+                    .as_ref()
+                    .and_then(|s| thread_instance(s.thread()))
+            })
+            .or_else(|| thread.and_then(thread_instance))
     }
 
     /// Whether nothing is typed or half-answered, so the pane can start again.
@@ -2274,6 +2278,17 @@ impl Composer {
         self.note = None;
         self.note_until = None;
     }
+}
+
+fn thread_instance(thread: &Value) -> Option<&str> {
+    thread["modelSelection"]["instanceId"]
+        .as_str()
+        .filter(|i| !i.is_empty())
+        .or_else(|| {
+            thread["providerInstanceId"]
+                .as_str()
+                .filter(|i| !i.is_empty())
+        })
 }
 
 #[cfg(test)]
@@ -3020,5 +3035,34 @@ mod tests {
         assert_eq!(reply.offered(), None);
         assert!(!reply.escape.armed());
         assert!(!reply.draw(1, true).contains("Run the tests"));
+    }
+
+    #[tokio::test]
+    async fn next_instance_reads_draft_then_state_then_shell() {
+        let mut reply = suggested(json!([]));
+        // `suggested` seeds state with `modelSelection.instanceId = "codex"`.
+        let shell = json!({"providerInstanceId": "opencode"});
+        assert_eq!(reply.next_instance(Some(&shell)), Some("codex"));
+
+        // Held draft overrides both live state and shell row.
+        reply.draft = Some(crate::draft::Draft {
+            model: "claudeAgent/claude-opus".into(),
+            effort: None,
+        });
+        assert_eq!(reply.next_instance(Some(&shell)), Some("claudeAgent"));
+
+        // Clearing the draft while dozing (no state, no config) falls back to the shell row.
+        reply.draft = None;
+        reply.state = None;
+        reply.config = None;
+        assert_eq!(reply.next_instance(Some(&shell)), Some("opencode"));
+
+        // Empty modelSelection.instanceId falls back to providerInstanceId.
+        let partial = json!({
+            "modelSelection": {"instanceId": ""},
+            "providerInstanceId": "antigravity",
+        });
+        assert_eq!(reply.next_instance(Some(&partial)), Some("antigravity"));
+        assert_eq!(reply.next_instance(None), None);
     }
 }

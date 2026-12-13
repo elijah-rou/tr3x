@@ -14,7 +14,7 @@
 //! and it stays connected; any tr3x process can send `{"notify": ...}` alone and leave. A pane
 //! sends `{"holding": true}` while closing it would lose something, and `false` once it wouldn't.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
@@ -35,6 +35,9 @@ pub enum Note {
     /// The pane's thread as sync's shell has it: the thread, the threads above it and its
     /// project. No threads when the shell doesn't list it.
     Shell(ShellState),
+    /// The environment's `instanceId -> app` map for Rex's OSC 7501 icon, so dozing panes
+    /// resolve custom provider instances without waking to load full server config.
+    Apps(BTreeMap<String, &'static str>),
     /// Whether the thread's window is the one its session shows. None when sync knows no window
     /// for the thread, as for one `tr3x new` just started: the pane takes itself to be seen.
     Visible(Option<bool>),
@@ -54,6 +57,7 @@ impl Note {
             Note::Shell(shell) => {
                 json!({"shell": {"threads": shell.threads, "projects": shell.projects}})
             }
+            Note::Apps(apps) => json!({"apps": apps}),
             Note::Visible(on) => json!({"visible": on}),
             Note::Settings => json!({"settings": true}),
             Note::Draft => json!({"draft": true}),
@@ -73,6 +77,15 @@ impl Note {
                 projects: list(&shell["projects"]),
                 synchronized: true,
             })
+        } else if let Some(apps) = value.get("apps").and_then(Value::as_object) {
+            let map = apps
+                .iter()
+                .filter_map(|(k, v)| {
+                    (!k.is_empty()).then_some(())?;
+                    Some((k.clone(), crate::icons::known_app(v.as_str()?)?))
+                })
+                .collect();
+            Note::Apps(map)
         } else if let Some(on) = value.get("visible") {
             Note::Visible(on.as_bool())
         } else if value.get("settings").is_some() {
@@ -235,6 +248,7 @@ pub enum Heard {
 /// waiting isn't added again.
 #[derive(Default)]
 struct Outbox {
+    apps: Option<String>,
     shell: Option<String>,
     visible: Option<String>,
     notes: Vec<String>,
@@ -248,7 +262,8 @@ impl Outbox {
     }
 
     fn take(&mut self) -> Vec<String> {
-        let mut lines: Vec<String> = self.shell.take().into_iter().collect();
+        let mut lines: Vec<String> = self.apps.take().into_iter().collect();
+        lines.extend(self.shell.take());
         lines.extend(self.visible.take());
         lines.append(&mut self.notes);
         lines
@@ -271,7 +286,8 @@ impl Out {
 struct Pane {
     key: String,
     out: Arc<Out>,
-    /// The last slice and visibility sent, so each goes again only when it changes.
+    /// The last provider map, slice and visibility sent, so each goes again only when it changes.
+    apps: Option<String>,
     shell: Option<String>,
     visible: Option<Option<bool>>,
     /// Closing the pane would lose something, as it last said.
@@ -353,6 +369,7 @@ impl Panes {
                 Pane {
                     key: key.to_string(),
                     out: out.clone(),
+                    apps: None,
                     shell: None,
                     visible: None,
                     holding: false,
@@ -421,13 +438,26 @@ impl Panes {
         keys
     }
 
-    /// Sends each of `key`'s panes its slice, and whether it's on screen, where either changed.
-    /// `visible` is None while sync can't say yet, and `Some(None)` when it knows no window for
-    /// the thread.
-    pub fn publish(&self, key: &str, shell: Option<&ShellState>, visible: Option<Option<bool>>) {
+    /// Sends each of `key`'s panes its provider map, slice, and whether it's on screen, where
+    /// any changed. `visible` is None while sync can't say yet, and `Some(None)` when it knows
+    /// no window for the thread.
+    pub fn publish(
+        &self,
+        key: &str,
+        shell: Option<&ShellState>,
+        apps: Option<&BTreeMap<String, &'static str>>,
+        visible: Option<Option<bool>>,
+    ) {
+        let apps_line = apps.map(|a| Note::Apps(a.clone()).line());
         let line = shell.map(|s| Note::Shell(s.clone()).line());
         let mut inner = self.inner.lock().unwrap();
         for pane in inner.panes.values_mut().filter(|p| p.key == key) {
+            if let Some(apps_line) = &apps_line
+                && pane.apps.as_ref() != Some(apps_line)
+            {
+                pane.out.put(|o| o.apps = Some(apps_line.clone()));
+                pane.apps = Some(apps_line.clone());
+            }
             if let Some(line) = &line
                 && pane.shell.as_ref() != Some(line)
             {
@@ -505,6 +535,21 @@ mod tests {
             Note::read(Note::Visible(None).line().trim()),
             Some(Note::Visible(None))
         ));
+        let apps = BTreeMap::from([
+            ("claude-work".to_string(), "claude"),
+            ("acp:antigravity:work".to_string(), "antigravity"),
+        ]);
+        match Note::read(Note::Apps(apps.clone()).line().trim()) {
+            Some(Note::Apps(got)) => assert_eq!(got, apps),
+            other => panic!("{other:?}"),
+        }
+        // Unknown/untrusted app names are filtered out on read.
+        match Note::read(r#"{"apps":{"claude-work":"claude","bad":"evil\u001b]","":"codex"}}"#) {
+            Some(Note::Apps(got)) => {
+                assert_eq!(got, BTreeMap::from([("claude-work".to_string(), "claude")]));
+            }
+            other => panic!("{other:?}"),
+        }
         assert!(matches!(Note::read(&Note::Draft.line()), Some(Note::Draft)));
         assert!(Note::read("{}").is_none());
     }
@@ -524,10 +569,12 @@ mod tests {
             threads: vec![json!({"id": "a"})],
             ..ShellState::default()
         };
-        panes.publish("e/a", Some(&shell), Some(Some(true)));
-        panes.publish("e/a", Some(&shell), Some(Some(true)));
-        panes.publish("e/b", Some(&shell), Some(Some(false)));
+        let apps = BTreeMap::from([("claude-work".to_string(), "claude")]);
+        panes.publish("e/a", Some(&shell), Some(&apps), Some(Some(true)));
+        panes.publish("e/a", Some(&shell), Some(&apps), Some(Some(true)));
+        panes.publish("e/b", Some(&shell), Some(&apps), Some(Some(false)));
         panes.tell(Some("e/a"), &Note::Draft);
+        assert!(matches!(a.recv().await, Some(Note::Apps(got)) if got == apps));
         assert!(matches!(a.recv().await, Some(Note::Shell(_))));
         assert!(matches!(a.recv().await, Some(Note::Visible(Some(true)))));
         assert!(matches!(a.recv().await, Some(Note::Draft)));
@@ -550,12 +597,13 @@ mod tests {
     fn a_pane_that_stops_reading_is_owed_only_the_latest() {
         let out = Out::default();
         for n in 0..100 {
+            out.put(|o| o.apps = Some(format!("apps {n}")));
             out.put(|o| o.shell = Some(format!("shell {n}")));
             out.put(|o| o.visible = Some(format!("visible {n}")));
             out.put(|o| o.note("draft"));
         }
         let lines = out.lines.lock().unwrap().take();
-        assert_eq!(lines, vec!["shell 99", "visible 99", "draft"]);
+        assert_eq!(lines, vec!["apps 99", "shell 99", "visible 99", "draft"]);
         assert!(out.lines.lock().unwrap().take().is_empty());
     }
 }
