@@ -1,13 +1,103 @@
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use anyhow::{Context, Result};
 use crossterm::event::{
     Event, EventStream, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
 };
 use futures_util::StreamExt;
+use serde_json::json;
 
 use crate::chat::{BLUE, BOLD, DIM, RESET, fit, one_line};
 use crate::icons::Painter;
 use crate::picker::{Item, Menu, MenuKey};
 use crate::term::out;
+
+#[derive(Default, clap::Args)]
+pub struct Selection {
+    #[arg(long, conflicts_with = "choice")]
+    pub items: bool,
+    #[arg(long)]
+    choice: Option<String>,
+}
+
+const MAX_PALETTE_BYTES: usize = 512 * 1024;
+
+fn palette_prompt(
+    title: &str,
+    summary: &[&str],
+    items: &[Item],
+    verb: &str,
+    key: impl Fn(usize, &Item) -> String,
+) -> Option<String> {
+    if items.is_empty() || items.len() > crate::rex::PROMPT_ITEMS {
+        return None;
+    }
+    let rows: Vec<_> = items
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            json!({
+                "id": key(i, row),
+                "title": one_line(&row.label),
+                "subtitle": one_line(&row.detail),
+                "detail": row.section.as_deref().unwrap_or_default(),
+            })
+        })
+        .collect();
+    let heading = match summary.first() {
+        Some(name) => crate::sync::label(&format!("{title} · {name}")),
+        None => title.to_string(),
+    };
+    let hint = match summary {
+        [_, details @ ..] if !details.is_empty() => fit(&one_line(&details.join(" · ")), 160),
+        _ => "Type to filter".into(),
+    };
+    let data =
+        json!({"title": heading, "placeholder": hint, "confirm": verb, "items": rows}).to_string();
+    (data.len() <= MAX_PALETTE_BYTES).then_some(data)
+}
+
+impl Selection {
+    pub fn native(&self) -> bool {
+        self.items || self.choice.is_some()
+    }
+
+    pub async fn select<T: Hash>(
+        &self,
+        title: &str,
+        summary: &[&str],
+        menu: &mut Menu,
+        verb: &str,
+        identity: impl Fn(usize) -> T,
+    ) -> Result<Option<usize>> {
+        let key = |i: usize, row: &Item| {
+            let mut h = DefaultHasher::new();
+            (&row.id, identity(i)).hash(&mut h);
+            format!("{}:{:016x}", row.id, h.finish())
+        };
+        if self.items {
+            let prompt = palette_prompt(title, summary, &menu.items, verb, key);
+            println!("{}", prompt.as_deref().unwrap_or("null"));
+            return Ok(None);
+        }
+        if let Some(choice) = &self.choice {
+            let id = choice.split_once(':').context("Invalid palette choice")?.0;
+            let at = menu
+                .items
+                .iter()
+                .enumerate()
+                .position(|(i, row)| row.id == id && key(i, row) == *choice)
+                .context("The selection changed. Open the palette again.")?;
+            return Ok(Some(at));
+        }
+        Ok(pick(title, summary, menu, verb).await?.map(|id| {
+            menu.items
+                .iter()
+                .position(|row| row.id == id)
+                .expect("selected item belongs to the menu")
+        }))
+    }
+}
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum)]
 pub enum View {
@@ -38,8 +128,12 @@ impl View {
     }
 }
 
-pub async fn run(view: View, target: crate::Target) -> Result<()> {
-    let _scheme = (!matches!(view, View::Visual)).then(crate::scheme::listen);
+pub async fn run(view: View, target: crate::Target, selection: &Selection) -> Result<()> {
+    anyhow::ensure!(
+        !selection.native() || matches!(view, View::Inspect | View::Copy | View::Controls),
+        "Use the live dashboard in a Rex panel"
+    );
+    let _scheme = (!selection.items && !matches!(view, View::Visual)).then(crate::scheme::listen);
     let current = async {
         let (client, thread) = crate::t3::thread(&target.resolve().await?)?;
         let state = client.thread(&thread.thread, true).await?;
@@ -54,15 +148,15 @@ pub async fn run(view: View, target: crate::Target) -> Result<()> {
         View::Agents => crate::agents::choose().await,
         View::Inspect => {
             let (client, state) = current.await?;
-            crate::inspect::choose(&client, &state).await
+            crate::inspect::choose(&client, &state, selection).await
         }
         View::Controls => {
             let (client, state) = current.await?;
-            crate::controls::choose(&client, &state).await
+            crate::controls::choose(&client, &state, selection).await
         }
         View::Copy => {
             let (client, state) = current.await?;
-            crate::copy::choose(&client, &state).await
+            crate::copy::choose(&client, &state, selection).await
         }
     }
 }
@@ -193,5 +287,30 @@ pub fn respond(menu: &mut Menu, event: Event, (width, rows): (usize, u16)) -> Me
             _ => MenuKey::Moved,
         },
         _ => MenuKey::Moved,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_picker_falls_back_instead_of_truncating_a_long_thread() {
+        let mut row = Item::new("0", "Read");
+        row.detail = "src/main.rs".into();
+        let prompt = |rows: &[Item]| {
+            palette_prompt("Inspect turns", &["T"], rows, "Inspect", |i, _| {
+                i.to_string()
+            })
+        };
+        let mut rows = vec![row; crate::rex::PROMPT_ITEMS];
+        let data: serde_json::Value = serde_json::from_str(&prompt(&rows).unwrap()).unwrap();
+        assert_eq!(data["items"][1999]["subtitle"], "src/main.rs");
+        assert_eq!(data["items"][1999]["id"], "1999");
+        rows.push(Item::new("2000", "Edit"));
+        assert!(prompt(&rows).is_none());
+        assert!(prompt(&[]).is_none());
+        let large = vec![Item::new("0", "界".repeat(100)); 1800];
+        assert!(prompt(&large).is_none());
     }
 }

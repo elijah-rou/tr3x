@@ -17,21 +17,29 @@ server, so they don't need T3 running.
 ## Exercise the Rex panels
 
 After the release build, run the following from the repository root with a recent Rex
-CLI and [Bun](https://bun.sh). You can also pass a binary path as the first argument.
+CLI and [Bun](https://bun.sh) 1.3.13 or later. You can pass a binary path as the first argument.
 Set `TR3X_REX` if the CLI is outside PATH and the usual Mac app locations.
 
 ```sh
 bun scripts/verify-rex.mjs
 ```
 
-Expect six results and exit status zero. The check starts a disposable Rex server on
-a private Unix socket and serves fictional T3 data on loopback. It checks the Reply
-layer, clipboard bytes, cancelling Archive, settlement target, checkpoint range, agent
-details and the files sent to a stand-in for terminal-browser. It switches between
-Retina and standard terminal sizes and checks that the temporary files go away. It
-uses no provider and leaves your usual Rex session and T3 configuration alone.
+Expect eight results and exit status zero. The check loads the build’s Lua actions
+with sync disabled on a disposable Rex server. A simulated Rex app connects over
+a private Unix socket to cancel Inspect, copy a block and try to settle a thread
+that just started running. A second app checks that the picker stays in the thread.
+The check also covers Reply, clipboard bytes, cancelling Archive, the settlement
+target, checkpoint range, agent details and the files sent to a stand-in for
+terminal-browser. It switches between Retina and standard terminal sizes and
+checks cleanup. It uses fictional T3 data on loopback and no provider.
 
 For a device check, use the [demo data](#screenshots-without-your-own-threads) below.
+To test the native pickers, use a Rex server with this build’s actions loaded and
+a single app connected. In ⌘⇧P try **Copy from Thread…**, **Thread Controls…** and
+**Inspect Turns…**. Type to filter, press Esc and check that focus returns to Reply.
+Choose a saved turn diff and check that Esc closes it. With a second app connected,
+check that the copy list opens over the thread and the other app gets no prompt.
+
 In Rex, open `/copy` and paste the code into a disposable editor. Check that the active
 device gets the text. Use `/agents` to open a thread and confirm focus moves on that
 device. In `/visual`, filter, expand a row and check it stays open through an update.

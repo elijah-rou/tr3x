@@ -152,6 +152,8 @@ enum Command {
     Panel {
         view: panel::View,
         #[command(flatten)]
+        selection: panel::Selection,
+        #[command(flatten)]
         target: Target,
     },
     /// Find Thread: every thread on every machine, to bring one back. The palette's Find
@@ -778,7 +780,18 @@ async fn run(cli: Cli) -> Result<()> {
             pick::float(&session, &thread, pick::Field::Model).await
         }
         Command::ShowTurn { thread, turn } => shown(visual::turn(&thread, turn.get()).await).await,
-        Command::Panel { view, target } => shown(panel::run(view, target).await).await,
+        Command::Panel {
+            view,
+            target,
+            selection,
+        } => {
+            let result = panel::run(view, target, &selection).await;
+            if interactive() && !selection.items {
+                shown(result).await
+            } else {
+                result
+            }
+        }
         Command::Blocks { thread } => chat::dump(thread).await,
         Command::Settle(t) => lifecycle(&t, Lifecycle::Settle).await,
         Command::Unsettle(t) => lifecycle(&t, Lifecycle::Unsettle).await,

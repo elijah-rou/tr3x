@@ -78,6 +78,15 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
+        id: "t3_copy",
+        title: "Copy from Thread…",
+        keywords: "t3 code block markdown response message command link clipboard",
+        args: &["panel", "copy"],
+        layer: true,
+        slash: slash("copy", "Copy code, messages, commands or a link", None),
+        ..NONE
+    },
+    Action {
         id: "t3_inspect",
         title: "Inspect Turns…",
         keywords: "t3 tools changes files patch diff output",
@@ -110,15 +119,6 @@ pub const ALL: &[Action] = &[
             "View live agent activity in terminal-browser",
             None,
         ),
-        ..NONE
-    },
-    Action {
-        id: "t3_copy",
-        title: "Copy from Thread…",
-        keywords: "t3 code block markdown response message command link clipboard",
-        args: &["panel", "copy"],
-        layer: true,
-        slash: slash("copy", "Copy code, messages, commands or a link", None),
         ..NONE
     },
     Action {

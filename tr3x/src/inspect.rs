@@ -15,8 +15,9 @@ use crate::panel::{self, Screen};
 use crate::picker::{Item, Menu};
 use crate::term::out;
 
+#[derive(Hash)]
 enum Entry<'a> {
-    Diff(u64),
+    Diff(u64, Option<&'a str>),
     Tool(&'a Value),
 }
 
@@ -36,7 +37,7 @@ fn entries(state: &ThreadState) -> Vec<(Item, Entry<'_>)> {
         row.detail = format!("Checkpoint {} → {n}", n - 1);
         turns
             .entry(n)
-            .or_insert_with(|| vec![(row, Entry::Diff(n))]);
+            .or_insert_with(|| vec![(row, Entry::Diff(n, checkpoint["id"].as_str()))]);
     }
     for item in state.items() {
         let Some(block) = transcript::describe_plain(item, state.runs_for(item))
@@ -161,7 +162,7 @@ pub async fn turn_diff(client: &Env, thread: &str, turn: u64) -> Result<String> 
 impl Entry<'_> {
     async fn load(&self, client: &Env, thread: &str) -> Result<(String, bool)> {
         match self {
-            Entry::Diff(n) => Ok((turn_diff(client, thread, *n).await?, true)),
+            Entry::Diff(n, _) => Ok((turn_diff(client, thread, *n).await?, true)),
             Entry::Tool(item) if omitted(item) => {
                 let id = item["id"].as_str().context("Missing tool ID")?;
                 let rev = item["updatedAt"].as_str().unwrap_or_default();
@@ -316,9 +317,9 @@ async fn page(title: &str, text: &str, diff: bool, graphic: Option<(&str, u64)>)
     Ok(())
 }
 
-pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
+pub async fn choose(client: &Env, state: &ThreadState, selection: &panel::Selection) -> Result<()> {
     let (rows, choices): (Vec<_>, Vec<_>) = entries(state).into_iter().unzip();
-    if rows.is_empty() {
+    if rows.is_empty() && !selection.native() {
         return read(
             "Inspect turns",
             "No tools or ready checkpoints in this thread yet.",
@@ -328,8 +329,12 @@ pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
     }
     let mut menu = Menu::new(rows, None);
     let title = state.thread()["title"].as_str().unwrap_or_default();
-    while let Some(id) = panel::pick("Inspect turns", &[title], &mut menu, "Inspect").await? {
-        let index = id.parse::<usize>()?;
+    while let Some(index) = selection
+        .select("Inspect turns", &[title], &mut menu, "Inspect", |i| {
+            (client.id(), state.thread_id(), &choices[i])
+        })
+        .await?
+    {
         let row = &menu.items[index];
         let heading = format!(
             "{} · {}   {}",
@@ -339,12 +344,17 @@ pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
         );
         let key = format!("{}/{}", client.id(), state.thread_id());
         let graphic = match choices[index] {
-            Entry::Diff(turn) if crate::browse::program().is_some() => Some((key.as_str(), turn)),
+            Entry::Diff(turn, _) if crate::browse::program().is_some() => {
+                Some((key.as_str(), turn))
+            }
             _ => None,
         };
         match choices[index].load(client, state.thread_id()).await {
             Ok((text, diff)) => page(&heading, &text, diff, graphic).await?,
             Err(err) => read(&heading, &format!("Unavailable\n\n{err:#}"), false).await?,
+        }
+        if selection.native() {
+            break;
         }
     }
     Ok(())
@@ -377,7 +387,7 @@ mod tests {
         .unwrap();
         let rows = entries(&state);
         assert_eq!(rows.len(), 3);
-        assert!(matches!(rows[0].1, Entry::Diff(2)));
+        assert!(matches!(rows[0].1, Entry::Diff(2, _)));
         assert_eq!(rows[1].0.section.as_deref(), Some("Turn 2"));
         assert!(!rows[1].0.label.contains('\x1b'));
         assert_eq!(rows[2].0.detail, "echo test");

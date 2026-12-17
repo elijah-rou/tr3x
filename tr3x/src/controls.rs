@@ -5,7 +5,7 @@ use t3client::inbox::{self, Capabilities};
 use t3client::projection::{ShellState, ThreadState};
 
 use crate::chat::one_line;
-use crate::picker::{Item, Settings};
+use crate::picker::{Item, Menu, Settings};
 use crate::prompt::{self, Answer};
 use crate::rex::Rex;
 use crate::t3::{self, Lifecycle};
@@ -63,13 +63,13 @@ fn actions(thread: &Value, busy: bool, caps: Capabilities) -> Vec<Item> {
         "Change model…",
         "Model, effort and access",
     );
+    add("Workspace", "agents", "Agent dashboard…", "Across machines");
     add(
         "Workspace",
         "visual",
         "Visual dashboard…",
-        "Read-only board",
+        "Optional · terminal-browser",
     );
-    add("Workspace", "agents", "Agent dashboard…", "Across machines");
     add("Workspace", "open", "Open in T3 Code", "");
     add("Workspace", "link", "Copy thread link", "");
     if let Some(pr) = status::pull_request(thread) {
@@ -155,7 +155,7 @@ async fn snooze() -> Result<Option<Lifecycle>> {
     )))
 }
 
-pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
+pub async fn choose(client: &Env, state: &ThreadState, selection: &panel::Selection) -> Result<()> {
     let (shell, config) = tokio::try_join!(client.shell(), client.server_config())?;
     let id = state.thread_id();
     let thread = inbox::find_thread(&shell, id).unwrap_or_else(|| state.thread());
@@ -174,10 +174,15 @@ pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
     let summary: Vec<_> = lines.iter().map(String::as_str).collect();
     let rows = actions(thread, busy, t3::capabilities(client));
     let block = || std::env::var("REX_BLOCK").context("Open this thread in Rex first");
-    let Some(choice) = panel::choose(&heading, &summary, rows, "Choose").await? else {
+    let mut menu = Menu::new(rows, None);
+    let Some(at) = selection
+        .select(&heading, &summary, &mut menu, "Choose", |_| (&key, run))
+        .await?
+    else {
         return Ok(());
     };
-    let action = match choice.as_str() {
+    let choice = menu.items[at].id.as_str();
+    let action = match choice {
         "settle" => Lifecycle::Settle,
         "unsettle" => Lifecycle::Unsettle,
         "wake" => Lifecycle::Wake,
@@ -229,8 +234,10 @@ pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
         "pr" => return crate::pr::open(&key, &block()?, false).await,
         "visual" => return panel::View::Visual.open(&block()?, &key).await,
         "agents" => return crate::agents::choose().await,
-        "inspect" => return crate::inspect::choose(client, state).await,
-        "copy" => return crate::copy::choose(client, state).await,
+        "inspect" => {
+            return crate::inspect::choose(client, state, &panel::Selection::default()).await;
+        }
+        "copy" => return crate::copy::choose(client, state, &panel::Selection::default()).await,
         "open" | "link" => {
             let url = crate::link::thread(Some(&config), client.id(), id);
             return if choice == "link" {

@@ -282,9 +282,6 @@ async fn is_here(client: Option<&str>) -> bool {
         .is_some_and(|c| c["principal"]["transport"] == "unix")
 }
 
-/// The most a Rex prompt lists.
-const PROMPT_ITEMS: usize = 2000;
-
 /// Every thread on every machine, each once, as the finder loads them: the shell's first. Gives
 /// up on a machine that hasn't finished after `wait`, keeping what came.
 async fn collect(wait: Duration) -> Vec<Found> {
@@ -357,7 +354,7 @@ fn prompt_items(found: &[Found], now: i64, offset_minutes: i64) -> Vec<Value> {
     order.sort_by_key(|f| (f.group, std::cmp::Reverse(f.when())));
     order
         .into_iter()
-        .take(PROMPT_ITEMS)
+        .take(crate::rex::PROMPT_ITEMS)
         .map(|f| prompt_item(f.key(), &f.thread, f.group, &f.project, now, offset_minutes))
         .collect()
 }

@@ -95,6 +95,57 @@ ASK.t3_delete = function(ctx)
   return true
 end
 
+local function only_app(ctx)
+  local list = rex.call("client.list", {})
+  local current = false
+  for _, c in ipairs((list and list.clients) or {}) do
+    if c.info and c.info.kind == "app" and c.connection_state ~= "lost" then
+      if c.client_id ~= ctx.client_id then return false end
+      current = true
+    end
+  end
+  return current
+end
+
+local PANEL = { 0.08, 0.1, 0.84, 0.8 }
+local NOTICE = { 0.2, 0.4, 0.6, 0.16 }
+local INLINE = { settle = true, unsettle = true, pin = true, unpin = true, wake = true }
+local ACTION = { fork = true, model = true, pr = true, agents = true, visual = true }
+
+local function pick_panel(ctx, view)
+  if not only_app(ctx) then return false end
+  local data = trim(tr3x(ctx, { "panel", view, "--items" }))
+  if data == "null" or not only_app(ctx) then return false end
+  local prompt = rex.json.decode(data)
+  local choice, why = rex.ui.pick(prompt)
+  if choice == nil then return not unasked(why) end
+  local args = { "panel", view, "--choice", choice }
+  local bounds = view == "copy" and NOTICE or PANEL
+  if view == "controls" then
+    local id = choice:match("^([^:]+):")
+    if INLINE[id] then
+      tr3x(ctx, args)
+      return true
+    end
+    if ACTION[id] then
+      local _, err = rex.invoke("t3_" .. id)
+      if err then error(err, 0) end
+      return true
+    end
+    local ask = ASK["t3_" .. id]
+    if ask and only_app(ctx) and ask(ctx) then return true end
+    if id == "link" or id == "open" then bounds = NOTICE end
+  end
+  table.insert(args, "--block")
+  table.insert(args, ctx.block_id)
+  layer(ctx, prompt.title, bounds, args)
+  return true
+end
+
+ASK.t3_copy = function(ctx) return pick_panel(ctx, "copy") end
+ASK.t3_inspect = function(ctx) return pick_panel(ctx, "inspect") end
+ASK.t3_controls = function(ctx) return pick_panel(ctx, "controls") end
+
 -- An action on the focused thread. `opts.client` passes the client that ran it, for an action
 -- that goes to a tab it makes.
 local function thread_action(name, title, args, keywords, opts)
@@ -130,7 +181,7 @@ local function layer_action(name, title, args, keywords)
       for _, a in ipairs(args) do table.insert(argv, a) end
       table.insert(argv, "--block")
       table.insert(argv, ctx.block_id)
-      local bounds = args[1] == "panel" and { 0.08, 0.1, 0.84, 0.8 } or { 0.2, 0.3, 0.6, 0.3 }
+      local bounds = args[1] == "panel" and PANEL or { 0.2, 0.3, 0.6, 0.3 }
       layer(ctx, title, bounds, argv)
     end,
   }
@@ -145,30 +196,31 @@ local SNOOZE = {
   { id = "tomorrow", title = "Tomorrow", detail = "9am", icon = "clock" },
   { id = "7d", title = "1 week", icon = "clock" },
 }
+ASK.t3_snooze = function(ctx)
+  if not ctx.block_id then error(NO_THREAD, 0) end
+  if not native() then error("Update Rex to choose a time here; Reply's /snooze takes one", 0) end
+  local title, failed = "Snooze Thread", nil
+  for _ = 1, 3 do
+    local choice, why = rex.ui.pick{ title = title, placeholder = "Or type a time, such as 45m or 2d",
+      confirm = "Snooze", items = SNOOZE, allow_other = true }
+    if choice == nil then
+      if unasked(why) then error("Update Rex to choose a time here; Reply's /snooze takes one", 0) end
+      return true
+    end
+    if type(choice) == "table" then choice = trim(choice.text) end
+    local r = rex.exec({ TR3X, "snooze", "--block", ctx.block_id, "--", choice }, { env = ENV, timeout = 20 })
+    if r and r.ok then return true end
+    failed = r and trim((r.stderr ~= "" and r.stderr or r.stdout):gsub("^tr3x: ", "")) or "tr3x didn't run"
+    title = "Snooze Thread: can't read “" .. choice .. "”"
+  end
+  error(failed, 0)
+end
 rex.action{
   name = "t3_snooze",
   title = "Snooze Thread…",
   category = "T3 Code",
   keywords = "t3 later remind hide",
-  run = function(ctx)
-    if not ctx.block_id then error(NO_THREAD, 0) end
-    if not native() then error("Update Rex to choose a time here; Reply's /snooze takes one", 0) end
-    local title, failed = "Snooze Thread", nil
-    for _ = 1, 3 do
-      local choice, why = rex.ui.pick{ title = title, placeholder = "Or type a time, such as 45m or 2d",
-        confirm = "Snooze", items = SNOOZE, allow_other = true }
-      if choice == nil then
-        if unasked(why) then error("Update Rex to choose a time here; Reply's /snooze takes one", 0) end
-        return
-      end
-      if type(choice) == "table" then choice = trim(choice.text) end
-      local r = rex.exec({ TR3X, "snooze", "--block", ctx.block_id, "--", choice }, { env = ENV, timeout = 20 })
-      if r and r.ok then return end
-      failed = r and trim((r.stderr ~= "" and r.stderr or r.stdout):gsub("^tr3x: ", "")) or "tr3x didn't run"
-      title = "Snooze Thread: can't read “" .. choice .. "”"
-    end
-    error(failed, 0)
-  end,
+  run = function(ctx) ASK.t3_snooze(ctx) end,
 }
 rex.action{
   name = "t3_inbox",

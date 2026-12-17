@@ -132,6 +132,104 @@ function clipboard({ session, block }, expected) {
   return until(() => data() === expected, () => "Clipboard mismatch " + JSON.stringify(data()));
 }
 
+async function palette(chat, layers) {
+  const session_id = chat.session;
+  const block_id = chat.block;
+  const window = JSON.parse(run("session", "inspect", session_id, "--json")).windows[0];
+  writeFileSync(home + "/state.json", JSON.stringify({
+    version: 2, groups: { "": { sessionId: session_id, windows: {
+      "studio/coast": { windowId: window.window_id, label: thread.title },
+    } } },
+  }));
+  const prompts = [];
+  const responses = new Map();
+  const connected = new Set();
+  function connect(name) {
+    const socket = new WebSocket("ws+unix://" + home + "/rex.sock:/api/control", "rex.control.v1");
+    socket.onopen = () => socket.send(JSON.stringify({
+      type: "hello", api_revision: 44, client: { kind: "app", name },
+    }));
+    socket.onmessage = ({ data }) => {
+      const { type, payload, id, error } = JSON.parse(data);
+      if (type === "welcome") connected.add(socket);
+      if (type === "response") responses.set(id, { payload, error });
+      if (type === "event" && payload.type === "client_prompt_requested") prompts.push(payload.payload);
+    };
+    return socket;
+  }
+  const app = connect("Rex exercise");
+  let next = 0;
+  function request(method, payload) {
+    const id = String(++next);
+    app.send(JSON.stringify({ type: "request", id, method, payload }));
+    return id;
+  }
+  async function response(id) {
+    const result = await until(() => responses.get(id), () => "Missing Rex reply " + id);
+    assert(!result.error, JSON.stringify(result.error));
+  }
+  function action(name) {
+    return request("client.action", { session_id, block_id, action: "t3_" + name, origin: "palette" });
+  }
+  async function pick(label, choose = true) {
+    const { call_id, prompt } = await until(() => prompts.shift(), () => "Missing native picker for " + label);
+    const item = prompt.items.find(row => row.title === label);
+    assert(item, "Missing " + label + " in " + prompt.title);
+    const result = choose ? { ids: [item.id] } : { cancelled: true };
+    await response(request("client.reply", { call_id, result }));
+  }
+  try {
+    await until(() => connected.has(app), () => "Rex did not accept the test app");
+    await response(request("session.attach", { session_id }));
+    const inspect = action("inspect");
+    await pick("Turn diff", false);
+    await response(inspect);
+    assert.equal(layers().length, 1);
+    assert.deepEqual(ranges, []);
+    const copy = action("controls");
+    await pick("Copy…");
+    await pick("rust · 3 lines");
+    await response(copy);
+    const output = await until(() => layers().find(b => b.block_id !== block_id), () => "No copy receipt");
+    const receipt = { session: session_id, block: output.block_id };
+    await shows(receipt, "Sent to Rex clipboard");
+    await clipboard(receipt, code);
+    await until(() => layers().length === 1, () => "Copy receipt still open");
+    const stale = action("controls");
+    await until(() => prompts.length, () => "Missing controls before thread update");
+    thread.activeRunId = "new-turn";
+    await pick("Settle thread");
+    const rejected = await until(() => responses.get(stale), () => "No response for a stale choice");
+    assert.match(rejected.error?.message, /selection changed/i);
+    assert.equal(commands.length, 0);
+    delete thread.activeRunId;
+    const settle = action("controls");
+    await pick("Settle thread");
+    await response(settle);
+    assert.equal(commands.length, 1);
+    assert.equal(commands[0].type, "thread.settle");
+    assert.equal(commands[0].threadId, "coast");
+    assert.equal(layers().length, 1);
+    console.log("Rex palette cancelled Inspect, copied source and refused to settle a newly active thread");
+    const other = connect("Second device");
+    try {
+      await until(() => connected.has(other), () => "Rex did not accept the second app");
+      await response(action("copy"));
+      const layer = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing copy layer");
+      const local = { session: session_id, block: layer.block_id };
+      await shows(local, "Code blocks");
+      key(local, "esc");
+      await until(() => layers().length === 1, () => "Copy layer still open");
+      assert.deepEqual(prompts, []);
+      console.log("Two connected Rex apps used the thread layer without broadcasting a picker");
+    } finally {
+      other.close();
+    }
+  } finally {
+    app.close();
+  }
+}
+
 async function exercise() {
   const chat = open("chat", "studio/coast", "--passive");
   await shows(chat, "Bounded retries");
@@ -141,6 +239,7 @@ async function exercise() {
     const layer = await until(() => layers().find(b => b.block_id !== chat.block), () => "No layer for " + command);
     return { session: chat.session, block: layer.block_id };
   }
+  await palette(chat, layers);
   const picker = await slash("/copy");
   await shows(picker, "Code blocks");
   key(picker, "esc");
@@ -159,15 +258,15 @@ async function exercise() {
   await shows(menu, "Cancel");
   key(menu, "enter");
   await until(() => layers().length === 1, () => "Controls still open after cancelling");
-  assert.deepEqual(commands, []);
+  assert.equal(commands.length, 1);
   console.log("Ctrl+D opened controls and cancelling Archive left the thread alone");
 
   const controls = panel("controls");
   await shows(controls, "Settle thread");
   key(controls, ..."settle", "enter");
-  await until(() => commands.length, () => "No settle command");
-  assert.equal(commands[0].type, "thread.settle");
-  assert.equal(commands[0].threadId, "coast");
+  await until(() => commands.length === 2, () => "No second settle command");
+  assert.equal(commands[1].type, "thread.settle");
+  assert.equal(commands[1].threadId, "coast");
   console.log("Settle targeted the focused thread");
 
   const inspect = panel("inspect");
@@ -201,7 +300,7 @@ async function exercise() {
   }
   key(dashboard, "enter");
   await until(() => layers().length === 1 && !existsSync(view), () => "Visual layer or files left open");
-  assert.equal(commands.length, 1);
+  assert.equal(commands.length, 2);
   assert.deepEqual(unexpected, []);
   console.log("Dashboard reported both display sizes to the browser stand-in and cleaned up");
 }
@@ -219,7 +318,12 @@ try {
     "#!/bin/sh", "set -eu", 'test "$1" = open', 'cd "$(dirname "$2")"',
     'pwd > "$HOME/view"', "read -r key", "",
   ].join("\n"), { mode: 0o700 });
-  writeFileSync(home + "/init.lua", "");
+  const lua = Bun.spawnSync([binary, "lua"], { cwd: home, env, stdout: "pipe", stderr: "pipe" });
+  assert.equal(lua.exitCode, 0, lua.stderr.toString());
+  const config = lua.stdout.toString();
+  assert(config.includes('TR3X_STATE_DIR = "' + home + '"'));
+  assert.equal(config.split("\nsync()\n").length, 2);
+  writeFileSync(home + "/init.lua", config.replace("\nsync()\n", "\n"));
   host = Bun.spawn([rex, "server", "run", "--listen", socket, "--config", home + "/init.lua",
     "--restore=false", "--state-dir", home + "/state", "--no-fs"], { cwd: home, env, stdout: "ignore", stderr: "ignore" });
   await until(() => existsSync(home + "/rex.sock"), () => "Rex server failed to start");

@@ -34,12 +34,15 @@ its own: every message, approval and setting goes to T3.
 10. **Updates itself.** tr3x updates in the background. `/update` updates T3 on any machine and
     the Rex app on each Mac attached to it.
 
-## Try the Rex panels
+## Try the Rex controls
 
-Use the [Rex command palette and floating panels](docs/usage.md#keys-and-commands)
-to manage a thread, copy a block, inspect a saved turn or follow activity across
-machines. These work without a browser. The graphical dashboard and patch viewer
-are optional.
+Press ⌘⇧P in a thread and choose **Copy from Thread…**, **Thread Controls…** or
+**Inspect Turns…**. Type to filter in Rex’s own picker. Ctrl+D in an empty Reply
+opens the controls over the conversation. Use Rex’s **Activity** sidebar for
+status at a glance and `/agents` for details across machines.
+
+[These actions and panels](docs/usage.md#keys-and-commands) work without a browser.
+Only the optional graphical dashboard and patch viewer use terminal-browser.
 
 The installer below fetches the upstream release. To try these changes,
 [build this checkout](CONTRIBUTING.md#build-and-test)
@@ -78,15 +81,15 @@ automatic updates. From a clone, `sh install.sh` builds with cargo instead.
 | See your threads | Open Rex. The **T3 Code** session has a tab per open thread. |
 | Start a thread | ⌘T in the session, or ⌃⌘N anywhere. The chips pick project, model and worktree. ⌃⌘O picks a project and worktree first. |
 | Reply | Type under the conversation, Enter. `/` lists commands and the agent's skills, `$` its skills, `@` files. |
-| Manage a thread | Ctrl+D in an empty Reply or `/controls` shows the available actions. |
-| Follow agents | `/agents` lists live activity and requests across machines. |
-| Explore visually | `/visual` filters the live dashboard. V in a turn diff opens the graphical patch. Both use terminal-browser. |
-| Inspect a turn | `/inspect` shows tool calls, results and saved changes. |
 | Copy code or a message | ⌃⌘Y or `/copy`, then click a row or press Enter. |
+| Manage a thread | **Thread Controls…** in the palette, Ctrl+D in an empty Reply or `/controls`. |
+| Inspect a turn | **Inspect Turns…** or `/inspect` shows tool calls, results and saved changes. |
+| Follow agents | Rex’s **Activity** sidebar shows pane status. `/agents` lists activity and requests across machines. |
+| Explore visually | `/visual` filters the dashboard. V in a turn diff opens the graphical patch. Both use terminal-browser. |
 | Answer an approval | Click **Approve**, **Always** or **Decline**, or type `a`, `s` or `d`. |
 | Open a link or preview | ⌃⌘B picks from the thread's links and previews, newest first. `/browse localhost:3000` opens an address. |
 | Jump to what needs you | ⌃⌘I, on any machine. |
-| Settle a thread | Close its tab. **Find Thread…** (⌘⇧P) brings it back. |
+| Settle a thread | Select **Settle thread** in the controls or close its tab. **Find Thread…** (⌘⇧P) brings it back. |
 
 ## More machines
 

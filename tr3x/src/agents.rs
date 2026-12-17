@@ -352,7 +352,7 @@ async fn details(env: &Env, agent: Agent, parent: Option<ThreadRef>) -> Result<b
         Some("parent") => go_to(&parent.context("Missing parent")?).await?,
         Some("inspect") => {
             let state = env.thread(&agent.key.thread, true).await?;
-            crate::inspect::choose(env, &state).await?;
+            crate::inspect::choose(env, &state, &panel::Selection::default()).await?;
             return Ok(false);
         }
         Some("t3") => Rex::find().open_url(&link).await?,

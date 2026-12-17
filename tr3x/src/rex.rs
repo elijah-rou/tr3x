@@ -43,6 +43,8 @@ pub async fn session_here() -> Option<String> {
 /// for the app's to come back.
 pub const NO_AUTOSTART: [&str; 1] = ["--autostart=false"];
 
+pub const PROMPT_ITEMS: usize = 2000;
+
 #[derive(Clone, Debug)]
 pub struct Rex {
     pub bin: PathBuf,

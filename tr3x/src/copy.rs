@@ -5,10 +5,12 @@ use t3client::env::Env;
 use t3client::projection::ThreadState;
 
 use crate::chat::{GREEN, RESET, fit, one_line};
-use crate::picker::Item;
+use crate::panel;
+use crate::picker::{Item, Menu};
 use crate::render::{code_source, markdown_events};
 use crate::term::out;
 
+#[derive(Hash)]
 struct Source {
     section: &'static str,
     label: String,
@@ -98,7 +100,7 @@ pub async fn send(text: &str) -> Result<()> {
     Ok(())
 }
 
-pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
+pub async fn choose(client: &Env, state: &ThreadState, selection: &panel::Selection) -> Result<()> {
     let mut choices = sources(state);
     let link = choices.len();
     let mut rows: Vec<_> = choices.iter().enumerate().map(|(i, s)| s.item(i)).collect();
@@ -106,8 +108,13 @@ pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
     reference.section = Some("Thread".into());
     rows.push(reference);
     let title = state.thread()["title"].as_str().unwrap_or_default();
-    if let Some(id) = crate::panel::choose("Copy from thread", &[title], rows, "Copy").await? {
-        let index: usize = id.parse()?;
+    let mut menu = Menu::new(rows, None);
+    if let Some(index) = selection
+        .select("Copy from thread", &[title], &mut menu, "Copy", |i| {
+            (client.id(), state.thread_id(), choices.get(i))
+        })
+        .await?
+    {
         let text = if index == link {
             let config = client.server_config().await.ok();
             crate::link::thread(config.as_ref(), client.id(), state.thread_id())
