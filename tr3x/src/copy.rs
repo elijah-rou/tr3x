@@ -82,7 +82,7 @@ fn sources(state: &ThreadState) -> Vec<Source> {
     code
 }
 
-fn sequence(text: &str) -> Result<String> {
+pub fn sequence(text: &str) -> Result<String> {
     ensure!(!text.is_empty(), "Nothing to copy");
     ensure!(
         text.len() <= 1024 * 1024,

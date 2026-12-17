@@ -78,6 +78,15 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
+        id: "t3_inspect",
+        title: "Inspect Turns…",
+        keywords: "t3 tools changes files patch diff output",
+        args: &["panel", "inspect"],
+        layer: true,
+        slash: slash("inspect", "Review tool calls and changes by turn", None),
+        ..NONE
+    },
+    Action {
         id: "t3_copy",
         title: "Copy from Thread…",
         keywords: "t3 code block markdown response message command link clipboard",

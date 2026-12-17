@@ -25,6 +25,12 @@ fn actions(thread: &Value, busy: bool, caps: Capabilities) -> Vec<Item> {
         "Copy…",
         "Code, messages, commands or link",
     );
+    add(
+        "Thread",
+        "inspect",
+        "Inspect turns…",
+        "Tool output and changes",
+    );
     if caps.settlement {
         if thread["settledOverride"] == "settled" {
             add("Thread", "unsettle", "Reopen thread", "Move to inbox");
@@ -214,6 +220,7 @@ pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
                 .await;
         }
         "pr" => return crate::pr::open(&key, &block()?, false).await,
+        "inspect" => return crate::inspect::choose(client, state).await,
         "copy" => return crate::copy::choose(client, state).await,
         "open" | "link" => {
             let url = crate::link::thread(Some(&config), client.id(), id);

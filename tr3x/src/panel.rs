@@ -11,6 +11,7 @@ use crate::term::out;
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum)]
 pub enum View {
+    Inspect,
     Controls,
     Copy,
 }
@@ -18,6 +19,7 @@ pub enum View {
 impl View {
     pub async fn open(self, block: &str, thread: &str) -> Result<()> {
         let (title, name) = match self {
+            Self::Inspect => ("Inspect Turns", "inspect"),
             Self::Controls => ("Thread Controls", "controls"),
             Self::Copy => ("Copy from Thread", "copy"),
         };
@@ -37,12 +39,21 @@ pub async fn run(view: View, target: crate::Target) -> Result<()> {
     let state = client.thread(&thread.thread, true).await?;
     let _scheme = crate::scheme::listen();
     match view {
+        View::Inspect => crate::inspect::choose(&client, &state).await,
         View::Controls => crate::controls::choose(&client, &state).await,
         View::Copy => crate::copy::choose(&client, &state).await,
     }
 }
 
-struct Screen;
+pub struct Screen;
+
+impl Screen {
+    pub fn enter() -> Result<Self> {
+        crossterm::terminal::enable_raw_mode()?;
+        out("\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h\x1b[?2004h");
+        Ok(Self)
+    }
+}
 
 impl Drop for Screen {
     fn drop(&mut self) {
@@ -57,7 +68,15 @@ pub async fn choose(
     items: Vec<Item>,
     verb: &str,
 ) -> Result<Option<String>> {
-    let mut menu = Menu::new(items, None);
+    pick(title, summary, &mut Menu::new(items, None), verb).await
+}
+
+pub async fn pick(
+    title: &str,
+    summary: &[&str],
+    menu: &mut Menu,
+    verb: &str,
+) -> Result<Option<String>> {
     menu.hide_filter = true;
     menu.detail_column = menu
         .items
@@ -68,9 +87,7 @@ pub async fn choose(
         .unwrap_or_default()
         .min(28);
     let mut painter = Painter::default();
-    crossterm::terminal::enable_raw_mode()?;
-    let _screen = Screen;
-    out("\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h\x1b[?2004h");
+    let _screen = Screen::enter()?;
     let _keys = crate::scheme::keys();
     let mut input = EventStream::new();
     let summary: Vec<_> = summary.iter().map(|s| one_line(s)).collect();
@@ -81,7 +98,7 @@ pub async fn choose(
         if rows < 6 || width < 12 {
             frame.push_str(&fit("Enlarge pane · Esc", usize::from(cols)));
         } else {
-            let header = fit(title, width);
+            let header = fit(&one_line(title), width);
             frame.push_str(&format!("\x1b[1;3H{BLUE}{BOLD}{header}{RESET}"));
             let count = summary.len().min(usize::from(rows - 5));
             for (i, line) in summary.iter().take(count).enumerate() {
