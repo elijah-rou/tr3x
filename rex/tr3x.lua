@@ -97,14 +97,22 @@ end
 
 local function only_app(ctx)
   local list = rex.call("client.list", {})
-  local current = false
+  local app, caller
   for _, c in ipairs((list and list.clients) or {}) do
+    if c.client_id == ctx.client_id and c.info then caller = c.info.kind end
     if c.info and c.info.kind == "app" and c.connection_state ~= "lost" then
-      if c.client_id ~= ctx.client_id then return false end
-      current = true
+      if app then return false end
+      app = c
     end
   end
-  return current
+  if not app or app.connection_state ~= "connected" then return false end
+  if app.client_id == ctx.client_id then return true end
+  if caller == "cli" then
+    for _, id in ipairs(app.session_ids or {}) do
+      if id == ctx.session_id then return true end
+    end
+  end
+  return false
 end
 
 local PANEL = { 0.08, 0.1, 0.84, 0.8 }

@@ -10,8 +10,9 @@ when one app is connected. Type to filter, press Enter to choose or Esc to cance
 
 Rex sends picker prompts to every connected app. When tr3x sees another app,
 it keeps these lists in a floating panel over the thread. Anyone viewing that
-session can see the panel. You also get a panel for long lists, older clients
-and the Reply commands `/copy`, `/controls` and `/inspect`.
+session can see the panel. A `rex do` action uses a picker only when the sole app
+is attached to the target session. You also get a panel for long lists, older
+clients and the Reply commands `/copy`, `/controls` and `/inspect`.
 
 | | |
 |---|---|

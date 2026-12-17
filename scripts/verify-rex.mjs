@@ -178,9 +178,30 @@ async function palette(chat, layers) {
     const result = choose ? { ids: [item.id] } : { cancelled: true };
     await response(request("client.reply", { call_id, result }));
   }
+  async function dismissCopyLayer() {
+    const layer = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing copy layer");
+    const local = { session: session_id, block: layer.block_id };
+    await shows(local, "Code blocks");
+    key(local, "esc");
+    await until(() => layers().length === 1, () => "Copy layer still open");
+    assert.deepEqual(prompts, []);
+  }
   try {
     await until(() => connected.has(app), () => "Rex did not accept the test app");
+    run("do", "-s", session_id, "-b", block_id, "t3_copy");
+    await dismissCopyLayer();
     await response(request("session.attach", { session_id }));
+    const fromTerminal = Bun.spawn([rex, "--autostart=false", "-S", socket,
+      "do", "-s", session_id, "-b", block_id, "t3_controls"], {
+      cwd: home, env, stdout: "ignore", stderr: "pipe",
+    });
+    try {
+      await pick("Settle thread", false);
+      assert.equal(await fromTerminal.exited, 0, await new Response(fromTerminal.stderr).text());
+      assert.equal(layers().length, 1);
+    } finally {
+      if (fromTerminal.exitCode === null) fromTerminal.kill();
+    }
     const inspect = action("inspect");
     await pick("Turn diff", false);
     await response(inspect);
@@ -210,18 +231,13 @@ async function palette(chat, layers) {
     assert.equal(commands[0].type, "thread.settle");
     assert.equal(commands[0].threadId, "coast");
     assert.equal(layers().length, 1);
-    console.log("Rex palette cancelled Inspect, copied source and refused to settle a newly active thread");
+    console.log("Rex showed pickers from the app and CLI, copied source and rejected stale Settle");
     const other = connect("Second device");
     try {
       await until(() => connected.has(other), () => "Rex did not accept the second app");
       await response(action("copy"));
-      const layer = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing copy layer");
-      const local = { session: session_id, block: layer.block_id };
-      await shows(local, "Code blocks");
-      key(local, "esc");
-      await until(() => layers().length === 1, () => "Copy layer still open");
-      assert.deepEqual(prompts, []);
-      console.log("Two connected Rex apps used the thread layer without broadcasting a picker");
+      await dismissCopyLayer();
+      console.log("Unattached and multiple apps kept the picker over the thread without broadcasting");
     } finally {
       other.close();
     }
