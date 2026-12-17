@@ -63,6 +63,7 @@ fn actions(thread: &Value, busy: bool, caps: Capabilities) -> Vec<Item> {
         "Change model…",
         "Model, effort and access",
     );
+    add("Workspace", "agents", "Agent dashboard…", "Across machines");
     add("Workspace", "open", "Open in T3 Code", "");
     add("Workspace", "link", "Copy thread link", "");
     if let Some(pr) = status::pull_request(thread) {
@@ -220,6 +221,7 @@ pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
                 .await;
         }
         "pr" => return crate::pr::open(&key, &block()?, false).await,
+        "agents" => return crate::agents::choose().await,
         "inspect" => return crate::inspect::choose(client, state).await,
         "copy" => return crate::copy::choose(client, state).await,
         "open" | "link" => {

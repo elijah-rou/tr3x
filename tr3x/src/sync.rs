@@ -367,7 +367,7 @@ const SUMMON_GRACE_MS: i64 = 60_000;
 /// A subagent gets a window only while it works or needs you. Once it finishes, its result
 /// belongs to the parent thread, which is where T3 shows it. A failure T3 has settled is
 /// history too: the parent was told, and nothing waits on it.
-fn shown_subagent(thread: &Value, now: i64) -> bool {
+pub fn shown_subagent(thread: &Value, now: i64) -> bool {
     if thread["lineage"]["relationshipToParent"] != "subagent" || !thread["archivedAt"].is_null() {
         return false;
     }

@@ -2,6 +2,7 @@
 //! state; Rex shows each open thread as a window in one session.
 
 mod actions;
+mod agents;
 mod ask;
 mod browse;
 mod chat;

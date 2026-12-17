@@ -87,6 +87,19 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
+        id: "t3_agents",
+        title: "Agent Dashboard…",
+        keywords: "t3 agent status approvals questions attention child machine",
+        args: &["panel", "agents"],
+        layer: true,
+        slash: slash(
+            "agents",
+            "Follow threads and subagents across machines",
+            None,
+        ),
+        ..NONE
+    },
+    Action {
         id: "t3_copy",
         title: "Copy from Thread…",
         keywords: "t3 code block markdown response message command link clipboard",

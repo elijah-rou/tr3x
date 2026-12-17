@@ -82,7 +82,7 @@ impl Rex {
         }
     }
 
-    async fn run(&self, args: &[&str], stdin: Option<&str>) -> Result<String> {
+    pub(crate) async fn run(&self, args: &[&str], stdin: Option<&str>) -> Result<String> {
         let bin = self.exe();
         let mut command = Command::new(&bin);
         command
