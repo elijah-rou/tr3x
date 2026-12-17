@@ -113,6 +113,19 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
+        id: "t3_visual",
+        title: "Visual Dashboard…",
+        keywords: "t3 graphical status agents visual dashboard",
+        args: &["panel", "visual"],
+        layer: true,
+        slash: slash(
+            "visual",
+            "View live agent activity in terminal-browser",
+            None,
+        ),
+        ..NONE
+    },
+    Action {
         id: "t3_copy",
         title: "Copy from Thread…",
         keywords: "t3 code block markdown response message command link clipboard",

@@ -12,6 +12,7 @@ Every key, command and setting. New to it? Start with [getting started](../READM
 | Typing keys | As in Claude Code and Codex: Esc twice clears the input and its pictures, and ⌘Z brings the text back; Esc on an empty input stops a running thread; ↑ at the start brings back what you sent before, ↓ goes forward again and back to what you'd typed. As in any Mac text field: ↑ ↓ and ⌘← ⌘→ by the rows on screen, ⌥← ⌥→ by word, ⌥↑ ⌥↓ by paragraph, ⌘↑ ⌘↓ to the start and end; ⌘⌫ ⌥⌫ ⌘⌦ ⌥⌦ delete to the row's start, a word, to the row's end, the next word; ⌘Z ⌘⇧Z undo and redo; ⌃A ⌃E ⌃B ⌃F ⌃P ⌃N ⌃D ⌃H ⌃K ⌃Y ⌃T ⌃O, with ⌃U and ⌃W as in a shell. The same keys work in New Thread and Rename. |
 | Thread controls | Press Ctrl+D in an empty Reply, enter `/controls` or choose **Thread Controls…** in the palette. See the project, branch, model, context and current activity. Type to filter actions. Stop and Archive ask first. While work is running or a question is pending, the panel keeps Settle and Archive out of the way. Ctrl+D still deletes the next character in a draft. |
 | Delegate a task | Enter `/delegate`, choose **Delegate Task…** or open it from Thread Controls. Pick a profile, destination and task. Review the prompt and access before choosing Start. Cancel is selected first. |
+| Graphical views | Enter `/visual` or choose **Visual Dashboard…** to filter agent activity. Press V in a turn diff for a graphical patch. See [Graphical views](#graphical-views). |
 | Agent dashboard | Type `/agents`, choose **Agent Dashboard…** from the palette or open it from Thread Controls. The live list groups threads from all paired machines by activity. Type a machine, project, model or title to filter. Enter shows details, including provider limits when available. Jump to a tab on this device, open T3 or inspect turns. For a completed subagent, use its parent’s tab. The list keeps recent results from settled children while their parent is open. Find Thread has older threads. |
 | Inspect turns | Enter `/inspect` or choose **Inspect Turns…**. Filter recent tools and ready checkpoints by turn, then click or press Enter. Scroll with the wheel, arrows or Page Up and Page Down. C copies the view and Esc returns to your selection. A turn diff compares saved T3 checkpoints, independent of the files on disk now. Only the current thread’s own history is shown. |
 | Copy | Press ⌃⌘Y, choose **Copy from Thread…** in the palette or enter `/copy`. Type to filter recent code, messages and commands. Click a row or press Enter to copy to the device using Rex. Esc cancels. Code keeps its indentation and line endings from the Markdown parser, including a final newline. Messages include Markdown. A single copy can be up to 1 MiB. |
@@ -35,7 +36,7 @@ Every key, command and setting. New to it? Start with [getting started](../READM
 | Project | **Open Project…** (⌃⌘O) picks a project on any machine, then its folder, one of its worktrees, or a new worktree, and opens New Thread's composer there. Needs a Rex app that can ask in its palette (API revision 17). |
 | Fresh session | `/clear` starts the next message in a new provider session, in the same thread. Esc on the empty input keeps the current one. `/clear message` sends that message fresh. |
 | Snooze | `/snooze 1h`, `/snooze 2h`, `/snooze tomorrow`, or **Snooze Thread…** in the palette, which offers a few and takes any time typed in. The way to put a thread away without settling it. |
-| Commands | `/delegate` `/agents` `/inspect` `/controls` `/copy` `/steer …` `/clear` `/settle` `/unsettle` `/snooze` `/wake` `/pin` `/unpin` `/rename` `/retitle` `/fork` `/archive` `/delete` `/stop` `/force-stop` `/model` `/effort` `/mode` `/open` `/browse` `/pr` `/width` `/details` `/status`. `/` lists these with the agent's own commands and skills; typing filters, Tab or Enter completes. `$` lists only the skills, and `@` the thread's files and folders, anywhere in a message. A command the thread's machine is too old for isn't listed. |
+| Commands | `/visual` `/delegate` `/agents` `/inspect` `/controls` `/copy` `/steer …` `/clear` `/settle` `/unsettle` `/snooze` `/wake` `/pin` `/unpin` `/rename` `/retitle` `/fork` `/archive` `/delete` `/stop` `/force-stop` `/model` `/effort` `/mode` `/open` `/browse` `/pr` `/width` `/details` `/status`. `/` lists these with the agent's own commands and skills; typing filters, Tab or Enter completes. `$` lists only the skills, and `@` the thread's files and folders, anywhere in a message. A command the thread's machine is too old for isn't listed. |
 | Updates | tr3x checks once a day and installs its own updates; `tr3x updates notify` makes it ask first, `tr3x updates off` stops it checking. A tab picks up a new version once nothing's typed in it. When a machine's T3 is behind, Reply says `T3 update · /update`. `/update`, **Update tr3x, T3 and Rex…** in the palette, or `tr3x update` in a terminal lists what's out and installs it on Enter: the T3 Code app downloads its update and restarts to install it, asking first while threads run there (T3 picks them up again after); a machine running T3's background service updates and restarts by itself. A machine running a plain `t3 serve` is updated there. The Rex app on each Mac attached here updates last and relaunches; your tabs keep running (needs Remote Control on in Rex's settings there). `tr3x update --check` only lists. |
 | Keys | ⌃⌘N new thread · ⌃⌘O open a project · ⌃⌘A answer what's waiting · ⌃⌘I go to the thread that needs you · ⌃⌘[ from a subagent to the thread it works for · ⌃⌘] from a thread to its subagent · ⌃⌘T fit the panes to this device · ⌃⌘B open a link, document, diff or simulator beside the thread |
 | Palette | Everything else is in Rex's command palette (⌘⇧P) under **T3 Code**. To give an action a key, add a line like `rex.bind("ctrl+cmd+s", "t3_settle")` to `~/.config/rex/init.lua`. |
@@ -52,6 +53,29 @@ finished subagent's result is in its parent thread.
   answer stays, as `↳ title · for Parent`. The same goes for a subagent of a thread that's
   settled, snoozed or archived: its request would otherwise wait, unseen.
 - Closing a subagent that's only working hides it until it needs you or finishes.
+
+## Graphical views
+
+On the machine running Rex’s server, [terminal-browser](https://terminal-browser.com)
+can draw two read-only views. If it’s missing, `/visual` opens the text dashboard and
+`/inspect` keeps its text diff. Neither command installs anything.
+
+- Enter `/visual` and click **Needs you** to see outstanding approvals and questions.
+  Choose a machine, type a filter or expand a thread to see its parent, model, branch
+  and last activity. **Clear filters** returns to the full list. For actions, open `/agents`.
+- Enter `/inspect` and choose a **Turn diff**. Press V to see the saved patch grouped by
+  file. Search by path, collapse files or switch off line wrapping to compare long lines.
+  Ctrl+W closes the browser tab. C in the text view copies the patch.
+- Press / to focus search in either view. On a small screen, expand a row to see the
+  columns that no longer fit.
+
+![A turn’s saved changes with line numbers, additions and deletions](assets/visual-diff.png)
+
+Everyone viewing the Rex session can see the same pane. tr3x writes the page and its
+data to a private temporary directory on the Rex server and removes it when the view
+exits normally. The page reads those files locally. It has no HTTP listener, external
+scripts or T3 credentials. As with any file preview, the patch itself can contain
+sensitive text.
 
 ## Agent profiles
 

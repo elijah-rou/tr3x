@@ -151,14 +151,17 @@ fn omitted(item: &Value) -> bool {
         .any(|&k| item[k] == true)
 }
 
+pub async fn turn_diff(client: &Env, thread: &str, turn: u64) -> Result<String> {
+    ensure!(turn > 0, "A turn number starts at one");
+    let args = json!({"threadId":thread,"fromTurnCount":turn-1,"toTurnCount":turn});
+    let result = client.call("orchestration.getTurnDiff", args).await?;
+    patch(&result, thread, turn)
+}
+
 impl Entry<'_> {
     async fn load(&self, client: &Env, thread: &str) -> Result<(String, bool)> {
         match self {
-            Entry::Diff(n) => {
-                let args = json!({"threadId":thread,"fromTurnCount":n-1,"toTurnCount":n});
-                let result = client.call("orchestration.getTurnDiff", args).await?;
-                Ok((patch(&result, thread, *n)?, true))
-            }
+            Entry::Diff(n) => Ok((turn_diff(client, thread, *n).await?, true)),
             Entry::Tool(item) if omitted(item) => {
                 let id = item["id"].as_str().context("Missing tool ID")?;
                 let rev = item["updatedAt"].as_str().unwrap_or_default();
@@ -214,6 +217,10 @@ fn lines(text: &str, diff: bool, width: usize) -> Vec<String> {
 }
 
 pub async fn read(title: &str, text: &str, diff: bool) -> Result<()> {
+    page(title, text, diff, None).await
+}
+
+async fn page(title: &str, text: &str, diff: bool, graphic: Option<(&str, u64)>) -> Result<()> {
     let _screen = Screen::enter()?;
     let _keys = crate::scheme::keys();
     let mut input = EventStream::new();
@@ -241,6 +248,8 @@ pub async fn read(title: &str, text: &str, diff: bool) -> Result<()> {
             }
             let hint = if !notice.is_empty() {
                 notice.as_str()
+            } else if graphic.is_some() {
+                "Esc Back  C Copy  V Visual  ↑↓"
             } else if width < 54 {
                 "Esc Back  C Copy  ↑↓"
             } else {
@@ -265,6 +274,20 @@ pub async fn read(title: &str, text: &str, diff: bool) -> Result<()> {
             Event::Key(k) if k.kind != KeyEventKind::Release => match k.code {
                 KeyCode::Esc | KeyCode::Char('q') => break,
                 KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => break,
+                KeyCode::Char('v' | 'V') => {
+                    if let Some((thread, n)) = graphic {
+                        let block =
+                            std::env::var("REX_BLOCK").context("Open the inspector in Rex")?;
+                        crate::rex::Rex::find()
+                            .layer(
+                                &block,
+                                "Turn diff",
+                                [0.04, 0.05, 0.92, 0.9],
+                                &["show-turn", thread, &n.to_string()],
+                            )
+                            .await?;
+                    }
+                }
                 KeyCode::Char('c' | 'C') => {
                     notice = match crate::copy::sequence(text) {
                         Ok(sequence) => {
@@ -314,8 +337,13 @@ pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
             row.label,
             row.detail
         );
+        let key = format!("{}/{}", client.id(), state.thread_id());
+        let graphic = match choices[index] {
+            Entry::Diff(turn) if crate::browse::program().is_some() => Some((key.as_str(), turn)),
+            _ => None,
+        };
         match choices[index].load(client, state.thread_id()).await {
-            Ok((text, diff)) => read(&heading, &text, diff).await?,
+            Ok((text, diff)) => page(&heading, &text, diff, graphic).await?,
             Err(err) => read(&heading, &format!("Unavailable\n\n{err:#}"), false).await?,
         }
     }

@@ -1442,6 +1442,7 @@ impl Composer {
             "inspect" => self.panel(crate::panel::View::Inspect),
             "agents" => self.panel(crate::panel::View::Agents),
             "delegate" => self.panel(crate::panel::View::Delegate),
+            "visual" => self.panel(crate::panel::View::Visual),
             "copy" => self.panel(crate::panel::View::Copy),
             "settle" => self.spawn(lifecycle(Lifecycle::Settle, "Settled")),
             "unsettle" => self.spawn(lifecycle(Lifecycle::Unsettle, "Back in the inbox")),

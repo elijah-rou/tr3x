@@ -34,6 +34,17 @@ its own: every message, approval and setting goes to T3.
 10. **Updates itself.** tr3x updates in the background. `/update` updates T3 on any machine and
     the Rex app on each Mac attached to it.
 
+## Try the Rex panels
+
+This branch adds [thread controls, copy, turn inspection, agent profiles and two live
+dashboards](docs/usage.md#keys-and-commands). The installer below fetches the upstream
+release. To try these changes, [build this checkout](CONTRIBUTING.md#build-and-test)
+and [run it alongside your installation](CONTRIBUTING.md#run-your-build-beside-an-installed-one).
+Use the slash commands in the development session. The installed palette still points
+at the installed binary.
+
+![Live agent activity on two machines in Rex](docs/assets/visual.png)
+
 ## Install
 
 | | |
@@ -66,6 +77,7 @@ automatic updates. From a clone, `sh install.sh` builds with cargo instead.
 | Manage a thread | Ctrl+D in an empty Reply or `/controls` shows the available actions. |
 | Start a task | `/delegate` previews a profile, workspace and task before you send it. |
 | Follow agents | `/agents` lists live activity and requests across machines. |
+| Explore visually | `/visual` filters the live dashboard. V in a turn diff opens the graphical patch. Both use terminal-browser. |
 | Inspect a turn | `/inspect` shows tool calls, results and saved changes. |
 | Copy code or a message | ⌃⌘Y or `/copy`, then click a row or press Enter. |
 | Answer an approval | Click **Approve**, **Always** or **Decline**, or type `a`, `s` or `d`. |

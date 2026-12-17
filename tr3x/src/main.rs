@@ -52,6 +52,7 @@ mod terminal_browser;
 mod update;
 mod usage;
 mod viewer;
+mod visual;
 mod waiting;
 mod width;
 
@@ -143,6 +144,11 @@ enum Command {
     /// Choose the model, effort and access for the thread's next message, in a floating layer.
     #[command(hide = true)]
     Model(Target),
+    #[command(hide = true)]
+    ShowTurn {
+        thread: String,
+        turn: std::num::NonZeroU64,
+    },
     #[command(hide = true)]
     Panel {
         view: panel::View,
@@ -772,6 +778,7 @@ async fn run(cli: Cli) -> Result<()> {
                 .context("tr3x hasn't synced yet")?;
             pick::float(&session, &thread, pick::Field::Model).await
         }
+        Command::ShowTurn { thread, turn } => shown(visual::turn(&thread, turn.get()).await).await,
         Command::Panel { view, target } => shown(panel::run(view, target).await).await,
         Command::Blocks { thread } => chat::dump(thread).await,
         Command::Settle(t) => lifecycle(&t, Lifecycle::Settle).await,

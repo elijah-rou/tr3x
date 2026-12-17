@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-{{nonce}}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>TR3X</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#111419; --panel:#191d24; --raised:#202630; --line:#2d343e; --text:#f1f4f8; --muted:#a6b1bf;
+  --blue:#85baff; --amber:#ffc373; --red:#ff8e99; --green:#68d5b0; --violet:#b6a0ff;
+  --mono:"JetBrains Mono","SF Mono",ui-monospace,monospace;
+  font:14px/1.45 -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;
+  background:var(--bg); color:var(--text); font-variant-numeric:tabular-nums;
+}
+@media (prefers-color-scheme: light) {
+  :root {color-scheme:light;--bg:#f6f7fa;--panel:#fff;--raised:#ebeff5;--line:#d9e0e8;--text:#17202e;--muted:#556375;
+    --blue:#225bb6;--amber:#955205;--red:#b02743;--green:#077650;--violet:#6240ab}
+}
+* {box-sizing:border-box}
+body {margin:0}
+main {max-width:1280px; margin:auto; padding:clamp(14px,3vw,36px)}
+h1,p {margin:0}
+h1 {font-size:22px; line-height:1.2; letter-spacing:-.6px; font-weight:630}
+header, .tools, .heading, .chip, .metric, .counts, .controls, .name, .meta, .info, .file-head, .state, footer {display:flex;align-items:center;gap:10px}
+header, .tools, .file-head, footer {justify-content:space-between;flex-wrap:wrap}
+header {margin:0 0 22px}
+.mark {color:var(--blue);flex:none}
+small, .sub, footer {font-size:12px;color:var(--muted)}
+button, input, select {background:var(--panel);border:1px solid var(--line);border-radius:8px;color:inherit;font:inherit;padding:8px 12px;min-width:0}
+button, select, summary, label {cursor:pointer}
+button:hover, select:hover, summary:hover {background:var(--raised)}
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {outline:2px solid var(--blue);outline-offset:2px}
+[hidden] {display:none!important}
+.chip, .state {gap:7px;font-weight:560;white-space:nowrap;font-size:12px}
+.chip {color:var(--green)}
+.chip.pending {color:var(--amber)}
+.chip::before,.state::before {content:"";width:7px;height:7px;background:currentColor;border-radius:50%;flex:none}
+.controls {gap:8px; max-width:100%}
+.controls select {max-width:40%}
+.tools {margin:22px 0 12px;font-size:13px}
+.tools>button {background:none;border:0;font-weight:600;padding:5px 2px;color:var(--blue)}
+input::placeholder {color:var(--muted)}
+input[type=search] {width:230px}
+#metrics {display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.metric {align-items:stretch;flex-direction:column;gap:8px;padding:13px 16px;text-align:left;border-radius:11px}
+.metric strong {font-weight:560;font-size:27px;line-height:1.1;letter-spacing:-.6px}
+.metric .state {font-weight:560}
+.metric[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--tone);border-color:var(--tone);background:color-mix(in srgb,var(--tone) 8%,var(--panel))}
+.metric .state, .tag {color:var(--tone)}
+.need {--tone:var(--amber)}
+.busy {--tone:var(--blue)}
+.wait {--tone:var(--violet)}
+.fail {--tone:var(--red)}
+.done {--tone:var(--green)}
+.tag {justify-self:start;font-size:12px;border-radius:20px;padding:4px 10px;background:color-mix(in srgb,var(--tone) 10%,transparent)}
+.grid {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) 118px 13px;align-items:center;gap:16px;padding:11px 18px}
+.grid>span:not(.tag), .clip {min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#agents, .file {border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.labels {color:var(--muted);font-size:11px;font-weight:600;letter-spacing:.5px;background:color-mix(in srgb,var(--line) 23%,transparent);border-radius:11px 11px 0 0;text-transform:uppercase}
+#agents details {border-top:1px solid var(--line)}
+summary {list-style:none}
+summary::-webkit-details-marker {display:none}
+summary::after {content:"";height:6px;width:6px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);justify-self:center;flex:none;align-self:center;margin-bottom:3px}
+details[open]>summary::after {transform:rotate(225deg);margin:3px 0 0}
+summary.grid {min-height:59px}
+#agents details:last-child:not([open]) summary {border-radius:0 0 11px 11px}
+.thread {font-weight:550}
+.sub {display:block;font-weight:400;margin-top:2px;overflow:hidden;text-overflow:ellipsis}
+.device, .model {font-size:13px}
+.model {font:12px var(--mono)}
+.info {background:var(--bg);padding:14px 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));font-size:13px;overflow-wrap:anywhere}
+.info small {display:block;margin-bottom:3px}
+.notice {overflow-wrap:anywhere;font-size:13px;color:var(--amber);margin:12px 0}
+#empty {padding:28px 0;text-align:center;color:var(--muted)}
+footer {margin:15px 0 0}
+#files {display:grid;gap:14px}
+.file {overflow:hidden;min-width:0}
+.file-head {padding:13px 16px;flex-wrap:nowrap;font:13px var(--mono);font-weight:600}
+.file-head .clip {flex:1}
+.counts {font:13px var(--mono)}
+.add {color:var(--green)}
+.remove {color:var(--red)}
+.code {border-top:1px solid var(--line);font:13px/1.68 var(--mono);overflow:auto;tab-size:4;background:var(--bg)}
+.patch {display:table;min-width:100%}
+.line {display:table-row}
+.line span {display:table-cell;vertical-align:top;white-space:pre}
+.line span:last-child {padding:0 12px}
+.n {text-align:right;color:var(--muted);padding:0 8px;width:4ch;user-select:none;border-right:1px solid var(--line);font-size:12px}
+.wrap .line span:last-child {white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
+.line.add {background:color-mix(in srgb,var(--green) 11%,transparent)}
+.line.remove {background:color-mix(in srgb,var(--red) 11%,transparent)}
+.hunk {color:var(--blue);background:color-mix(in srgb,var(--blue) 11%,transparent)}
+.filemeta {color:var(--muted)}
+@media(max-width:750px) {
+  .grid {grid-template-columns:minmax(0,2fr) minmax(0,1fr) 102px 10px;gap:10px;padding:10px 12px}
+  .grid .model {display:none!important}
+  .metric {padding:10px}
+  #metrics {gap:6px}
+  .metric strong {font-size:22px}
+  .metric .state::before {display:none}
+  .metric .state {font-size:11px}
+}
+@media(max-width:540px) {
+  .grid {grid-template-columns:minmax(0,1fr) 95px 9px; gap:6px}
+  .grid .device {display:none!important}
+  .labels {display:none}
+  #agents details:first-child {border-top:0}
+  .thread {font-size:13px}
+  .controls {width:100%}
+  .controls input {flex:1}
+  .tools {margin-top:11px;gap:6px}
+  .metric {padding:9px;gap:5px}
+  #metrics {grid-template-columns:repeat(3,1fr)}
+  .info {grid-template-columns:1fr 1fr;gap:14px}
+  .tag {font-size:11px;padding:4px 7px}
+  h1 {font-size:19px}
+  .heading {gap:8px}
+  header {margin-bottom:14px}
+  .code {font-size:11px}
+  .n {font-size:10px;padding:0 4px}
+  .line span:last-child {padding:0 6px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="heading">
+    <svg class="mark" width="29" height="29" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-label="TR3X">
+      <path d="M2 8 15 2l13 6-13 6L2 8Zm0 7 13 6 13-6M2 22l13 6 13-6"/>
+    </svg>
+    <h1 id="title">Agent activity</h1>
+  </div>
+  <div class="meta"><span class="chip" id="live">Connecting</span><small id="machines"></small></div>
+</header>
+<div id="board" hidden>
+  <section id="metrics" aria-label="Filter by activity"></section>
+  <p class="notice" id="pending" hidden></p>
+  <div class="tools">
+    <button id="reset" type="button">All threads</button>
+    <div class="controls">
+      <input type="search" id="search" aria-label="Filter threads" placeholder="Filter threads…">
+      <select id="machine" aria-label="Machine"></select>
+    </div>
+  </div>
+  <div id="agents">
+    <div class="labels grid"><span>Thread</span><span class="device">Machine</span><span class="model">Model</span><span>Activity</span></div>
+    <div id="rows"></div>
+    <p id="empty" hidden>No matching threads</p>
+  </div>
+  <footer><span>Open a row for details</span><span>Use /agents in Reply for actions</span></footer>
+</div>
+<div id="changes" hidden>
+  <div class="tools">
+    <div class="controls"><input type="search" id="fileSearch" aria-label="Filter files" placeholder="Filter files…"></div>
+    <div class="controls"><label><input id="wrap" type="checkbox" checked> Wrap lines</label><button type="button" id="fold">Collapse all</button></div>
+  </div>
+  <section class="wrap" id="files" aria-label="Changed files"></section>
+  <p id="noFiles" hidden>No matching files</p>
+</div>
+</main>
+<script nonce="{{nonce}}">
+"use strict";
+const $ = id => document.getElementById(id);
+function node(tag, style, text) {
+  const el = document.createElement(tag);
+  if (style) el.className = style;
+  if (text != null) el.textContent = text;
+  return el;
+}
+const groups = [
+  ["need", "Needs you", ["Approval", "Input"]],
+  ["busy", "Working", ["Working", "Goal"]],
+  ["wait", "Waiting", ["Waiting", "Idle", "Woke"]],
+  ["fail", "Failed", ["Failed", "Limited"]],
+  ["done", "Completed", ["Done"]]
+];
+const group = status => groups.find(([, , statuses]) => statuses.includes(status))?.[0] || "wait";
+let rows = [], filter = "", chosenMachine = "";
+const metrics = new Map();
+for (const [id, label] of groups) {
+  const button = node("button", "metric " + id);
+  const count = node("strong");
+  button.append(node("span", "state", label), count);
+  button.onclick = () => {
+    filter = filter === id ? "" : id;
+    render();
+  };
+  $("metrics").append(button);
+  metrics.set(id, {button, count});
+}
+function twoLines(kind, title, detail) {
+  const span = node("span", kind, title);
+  if (detail) span.append(node("span", "sub", detail));
+  return span;
+}
+function agentRow(a, open) {
+  const row = node("details");
+  row.dataset.key = a.id;
+  row.open = open;
+  const head = node("summary", "grid");
+  const label = a.parent ? "↳ " + a.title : a.title;
+  head.append(
+    twoLines("thread",label,a.parent ? "For " + a.parent : a.branch),
+    twoLines("device",a.machine,a.project),
+    twoLines("model",a.model || "—",a.provider),
+    node("span","state tag " + group(a.status), a.status)
+  );
+  const info = node("div", "info");
+  const recent = a.updated ? new Date(a.updated).toLocaleString() : "";
+  for (const [key, value] of [
+    ["Thread",a.title],["Parent",a.parent],["Machine",a.machine],["Project",a.project],
+    ["Branch",a.branch],["Model",[a.provider,a.model].filter(Boolean).join(" / ")],["Last activity",recent]
+  ]) {
+    if (!value) continue;
+    const item = node("div");
+    item.append(node("small","",key),document.createTextNode(value));
+    info.append(item);
+  }
+  row.append(head,info);
+  return row;
+}
+function render() {
+  const search = $("search").value.trim().toLowerCase().split(/\s+/);
+  const candidates = rows.filter(a => {
+    if (chosenMachine && a.env !== chosenMachine) return false;
+    const text = [a.title,a.parent,a.branch,a.project,a.machine,a.model,a.provider,a.status].join(" ").toLowerCase();
+    return search.every(q => text.includes(q));
+  });
+  for (const [id, {button,count}] of metrics) {
+    count.textContent = candidates.filter(a => group(a.status) === id).length;
+    button.setAttribute("aria-pressed", String(filter === id));
+  }
+  const visible = candidates.filter(a => !filter || group(a.status) === filter);
+  const open = new Set(Array.from($("rows").querySelectorAll("details[open]"), r => r.dataset.key));
+  const focused = document.activeElement.closest("details")?.dataset.key;
+  const items = visible.map(a => agentRow(a,open.has(a.id)));
+  $("rows").replaceChildren(...items);
+  items.find(item => item.dataset.key === focused)?.firstElementChild.focus({preventScroll:true});
+  const changed = filter || chosenMachine || $("search").value.trim();
+  $("reset").textContent = changed ? "Clear filters · " + visible.length + " shown" : "All threads · " + rows.length;
+  $("empty").hidden = Boolean(visible.length);
+  $("empty").textContent = changed ? "No matching threads" : "No open threads";
+}
+$("reset").onclick = () => {
+  filter = chosenMachine = $("search").value = $("machine").value = "";
+  render();
+};
+$("search").oninput = render;
+$("machine").onchange = () => {chosenMachine = $("machine").value; render()};
+function board(snapshot) {
+  rows = snapshot.agents;
+  $("board").hidden = false;
+  const devices = snapshot.machines;
+  const live = devices.filter(d => d.status === "live").length;
+  const pending = devices.filter(d => d.status !== "live");
+  const name = d => devices.some(other => other.id !== d.id && other.name === d.name) ? d.name + " · " + d.id : d.name;
+  $("live").textContent = live ? "Live" : pending.some(d => d.status === "connecting") ? "Connecting" : "Offline";
+  $("live").classList.toggle("pending", !live);
+  $("machines").textContent = live + (live === 1 ? " machine" : " machines");
+  $("pending").textContent = pending.map(d => name(d) + " · " + d.status).join(", ");
+  $("pending").hidden = !pending.length;
+  if (!devices.some(d => d.id === chosenMachine)) chosenMachine = "";
+  $("machine").replaceChildren(new Option("All machines",""), ...devices.map(d => new Option(name(d),d.id)));
+  $("machine").value = chosenMachine;
+  render();
+}
+function changedFiles(text) {
+  const files = [];
+  let file, repository = "";
+  for (const line of text.split("\n")) {
+    if (line.startsWith("Repository · ")) {
+      repository = line.slice("Repository · ".length) + " / ";
+      file = null;
+      continue;
+    }
+    if (!file || line.startsWith("diff --git ")) {
+      if (!line && !file) continue;
+      const path = line.indexOf(" b/");
+      file = {name:repository + (path < 0 ? "Changes" : line.slice(path + 3)), lines:[]};
+      files.push(file);
+    }
+    if (line.startsWith("--- a/") && !file.hasHunk) file.name = repository + line.slice(6);
+    if (line.startsWith("+++ b/") && !file.hasHunk) file.name = repository + line.slice(6);
+    if (line.startsWith("@@")) file.hasHunk = true;
+    file.lines.push(line);
+  }
+  return files;
+}
+function patchRows(lines) {
+  const table = node("div","patch");
+  let before, after, adds = 0, removes = 0;
+  for (const line of lines) {
+    const match = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    let kind = "", left = "", right = "";
+    if (match) {
+      before = Number(match[1]);
+      after = Number(match[2]);
+      kind = "hunk";
+    } else if (before === undefined) {
+      kind = "filemeta";
+    } else if (line.startsWith("+")) {
+      kind = "add"; right = after++; adds++;
+    } else if (line.startsWith("-")) {
+      kind = "remove"; left = before++; removes++;
+    } else if (line.startsWith(" ")) {
+      left = before++; right = after++;
+    }
+    const row = node("div","line " + kind);
+    row.append(node("span","n",left),node("span","n",right),node("span","",line));
+    table.append(row);
+  }
+  const code = node("div", "code");
+  code.append(table);
+  return {code,adds,removes};
+}
+function changes(snapshot) {
+  $("changes").hidden = false;
+  $("title").textContent = "Turn " + snapshot.turn + " · Saved changes";
+  $("live").hidden = true;
+  const files = changedFiles(snapshot.patch);
+  $("machines").textContent = "Checkpoint " + (snapshot.turn - 1) + " → " + snapshot.turn;
+  for (const file of files) {
+    const entry = node("details","file");
+    entry.open = files.length < 8;
+    const {code,adds,removes} = patchRows(file.lines);
+    const head = node("summary","file-head");
+    const counts = node("span","counts");
+    counts.append(node("span","add","+" + adds),node("span","remove","−" + removes));
+    head.append(node("span","clip",file.name),counts);
+    entry.append(head,code);
+    entry.dataset.name = file.name.toLowerCase();
+    $("files").append(entry);
+  }
+  $("wrap").onchange = () => $("files").classList.toggle("wrap",$("wrap").checked);
+  const opened = () => Array.from($("files").children).some(e => e.open && !e.hidden);
+  const label = () => $("fold").textContent = opened() ? "Collapse all" : "Expand all";
+  $("files").addEventListener("toggle",label,true);
+  $("fold").onclick = () => {
+    const expand = !opened();
+    for (const item of $("files").children) if (!item.hidden) item.open = expand;
+    label();
+  };
+  $("fileSearch").oninput = () => {
+    const query = $("fileSearch").value.trim().toLowerCase();
+    for (const item of $("files").children) item.hidden = !item.dataset.name.includes(query);
+    $("noFiles").hidden = Array.from($("files").children).some(el => !el.hidden);
+    label();
+  };
+  label();
+}
+document.addEventListener("keydown", event => {
+  if (event.key !== "/" || event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey) return;
+  event.preventDefault();
+  $($("board").hidden ? "fileSearch" : "search").focus();
+});
+let last, follow = true;
+const nonce = document.currentScript.nonce;
+window.showSnapshot = data => {
+  if ("patch" in data) {
+    follow = false;
+    document.title = "TR3X · Turn changes";
+    changes(data);
+    return;
+  }
+  document.title = "TR3X · Agent activity";
+  const signature = JSON.stringify(data);
+  if (signature === last) return;
+  last = signature;
+  board(data);
+};
+function refresh() {
+  const feed = document.createElement("script");
+  feed.nonce = nonce;
+  feed.src = "data.js?" + Date.now();
+  feed.onload = () => {
+    feed.remove();
+    if (follow) setTimeout(refresh,1500);
+  };
+  feed.onerror = () => {
+    feed.remove();
+    $("live").textContent = "Disconnected";
+    $("live").classList.add("pending");
+  };
+  document.head.append(feed);
+}
+refresh();
+</script>
+</body>
+</html>

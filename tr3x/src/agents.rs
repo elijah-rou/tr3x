@@ -5,7 +5,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, ensure};
 use crossterm::event::EventStream;
 use futures_util::StreamExt;
-use serde_json::Value;
+use serde_json::{Value, json};
 use t3client::env::{Env, WatchEvent};
 use t3client::hub::{Hub, ThreadRef};
 use t3client::inbox;
@@ -138,13 +138,13 @@ impl Agent {
 }
 
 #[derive(Default)]
-struct Board {
+pub struct Board {
     shells: HashMap<String, ShellState>,
     offline: HashMap<String, String>,
 }
 
 impl Board {
-    fn apply(&mut self, id: String, event: WatchEvent) {
+    pub fn apply(&mut self, id: String, event: WatchEvent) {
         match event {
             WatchEvent::Item(item) => {
                 self.offline.remove(&id);
@@ -157,6 +157,36 @@ impl Board {
                 self.offline.insert(id, one_line(&reason));
             }
         }
+    }
+
+    pub fn snapshot(&self, hub: &Hub) -> Value {
+        let (agents, _) = self.list(hub);
+        let rows: Vec<_> = agents
+            .into_iter()
+            .map(|a| {
+                json!({
+                    "id": a.key.to_string(), "env": a.key.env, "machine": a.machine,
+                    "title": a.title, "project": a.project, "branch": a.branch,
+                    "provider": a.provider, "model": a.model, "status": a.status,
+                    "parent": a.parent.map(|(_, name)| name), "updated": a.updated
+                })
+            })
+            .collect();
+        let machines: Vec<_> = hub
+            .envs()
+            .iter()
+            .map(|env| {
+                let status = if self.offline.contains_key(env.id()) {
+                    "offline"
+                } else if self.shells.contains_key(env.id()) {
+                    "live"
+                } else {
+                    "connecting"
+                };
+                json!({"id": env.id(), "name": one_line(env.name()), "status": status})
+            })
+            .collect();
+        json!({"agents": rows, "machines": machines})
     }
 
     fn list(&self, hub: &Hub) -> (Vec<Agent>, String) {
@@ -350,7 +380,6 @@ pub async fn choose() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn groups_unread_and_seen_completions_and_keeps_waiting_children() {
@@ -389,6 +418,38 @@ mod tests {
         assert_eq!(menu.selected, 0);
         assert_eq!(menu.items[menu.shown()[menu.selected]].id, "two/t");
         assert_eq!(menu.filter, "build");
+    }
+
+    #[test]
+    fn visual_snapshot_counts_empty_machines_and_distinguishes_duplicate_names() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("envs.json"),
+            json!({"version":1,"home":"alpha","machines":[
+                {"id":"alpha","label":"Mac","via":"link"},
+                {"id":"beta","label":"Mac","via":"link"}
+            ]})
+            .to_string(),
+        )
+        .unwrap();
+        let hub = Hub::load(dir.path());
+        let mut board = Board::default();
+        let snapshot = |threads: Value| {
+            WatchEvent::Item(json!({
+                "kind": "snapshot", "snapshot": {"snapshotSequence":1,"threads":threads}
+            }))
+        };
+        board.apply("alpha".into(), snapshot(json!([])));
+        let data = board.snapshot(&hub);
+        assert_eq!(data["machines"][0]["status"], "live");
+        assert_eq!(data["machines"][1]["status"], "connecting");
+        board.apply("beta".into(), snapshot(json!([{"id":"t"}])));
+        board.apply("alpha".into(), WatchEvent::Failed("unreachable".into()));
+        let data = board.snapshot(&hub);
+        assert_eq!(data["machines"][0]["status"], "offline");
+        assert_eq!(data["machines"][1]["status"], "live");
+        assert_eq!(data["agents"][0]["env"], "beta");
+        assert_eq!(data["agents"][0]["id"], "beta/t");
     }
 
     #[test]

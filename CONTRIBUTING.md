@@ -11,8 +11,32 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
 
-CI runs the last three on every pull request. Tests use a fake T3 server, so they don't need
-T3 running.
+With Actions enabled, CI runs the last three on pull requests. Tests use a fake T3
+server, so they don't need T3 running.
+
+## Exercise the Rex panels
+
+After the release build, run the following from the repository root with a recent Rex
+CLI and [Bun](https://bun.sh). You can also pass a binary path as the first argument.
+Set `TR3X_REX` if the CLI is outside PATH and the usual Mac app locations.
+
+```sh
+bun scripts/verify-rex.mjs
+```
+
+Expect six results and exit status zero. The check starts a disposable Rex server on
+a private Unix socket and serves fictional T3 data on loopback. It checks the Reply
+layer, clipboard bytes, settlement target, checkpoint range, agent details, cancellation
+and files sent to a stand-in for terminal-browser. It uses no provider and leaves your
+usual Rex session and T3 configuration alone.
+
+For a device check, use the [demo data](#screenshots-without-your-own-threads) below.
+In Rex, open `/copy` and paste the code into a disposable editor. Check that the active
+device gets the text. Use `/agents` to open a thread and confirm focus moves on that
+device. In `/visual`, filter, expand a row and check it stays open through an update.
+Open a ready diff in `/inspect`, press V, check file filtering and wrapping, then Ctrl+W
+to return to the same diff. Repeat at a narrow width. These last two views require
+terminal-browser on the Rex server.
 
 ## Run your build beside an installed one
 
