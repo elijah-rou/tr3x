@@ -44,16 +44,14 @@ fn palette_prompt(
             })
         })
         .collect();
-    let heading = match summary.first() {
-        Some(name) => crate::sync::label(&format!("{title} · {name}")),
-        None => title.to_string(),
-    };
-    let hint = match summary {
-        [_, details @ ..] if !details.is_empty() => fit(&one_line(&details.join(" · ")), 160),
-        _ => "Type to filter".into(),
+    let summary = one_line(&summary.join(" · "));
+    let hint = if summary.is_empty() {
+        "Type to filter".into()
+    } else {
+        fit(&summary, 160)
     };
     let data =
-        json!({"title": heading, "placeholder": hint, "confirm": verb, "items": rows}).to_string();
+        json!({"title": title, "placeholder": hint, "confirm": verb, "items": rows}).to_string();
     (data.len() <= MAX_PALETTE_BYTES).then_some(data)
 }
 
@@ -146,6 +144,12 @@ pub async fn run(view: View, target: crate::Target, selection: &Selection) -> Re
             state.thread_id() == thread.thread,
             "T3 returned a different thread"
         );
+        if selection.choice.is_some()
+            && matches!(view, View::Inspect | View::Controls)
+            && let Some(source) = target.block.as_deref()
+        {
+            crate::rex::Rex::find().focus_picker_layer(source).await?;
+        }
         Ok::<_, anyhow::Error>((client, state))
     };
     match view {
@@ -298,6 +302,25 @@ pub fn respond(menu: &mut Menu, event: Event, (width, rows): (usize, u16)) -> Me
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_picker_keeps_the_filter_clear_of_the_thread_name() {
+        let name = "A long thread title\n".repeat(20);
+        let prompt = palette_prompt(
+            "Thread controls · Idle",
+            &[&name, "Atlas"],
+            &[Item::new("pin", "Pin thread")],
+            "Choose",
+            |_, row| row.id.clone(),
+        )
+        .unwrap();
+        let data: serde_json::Value = serde_json::from_str(&prompt).unwrap();
+        assert_eq!(data["title"], "Thread controls · Idle");
+        let hint = data["placeholder"].as_str().unwrap();
+        assert!(hint.starts_with("A long thread title"));
+        assert!(!hint.contains('\n'));
+        assert!(hint.chars().count() <= 160);
+    }
 
     #[test]
     fn native_picker_falls_back_instead_of_truncating_a_long_thread() {

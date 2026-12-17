@@ -135,7 +135,8 @@ function clipboard({ session, block }, expected) {
 async function palette(chat, layers) {
   const session_id = chat.session;
   const block_id = chat.block;
-  const window = JSON.parse(run("session", "inspect", session_id, "--json")).windows[0];
+  const inspectWindow = () => JSON.parse(run("session", "inspect", session_id, "--json")).windows[0];
+  const window = inspectWindow();
   writeFileSync(home + "/state.json", JSON.stringify({
     version: 2, groups: { "": { sessionId: session_id, windows: {
       "studio/coast": { windowId: window.window_id, label: thread.title },
@@ -225,9 +226,13 @@ async function palette(chat, layers) {
     await pick("Turn diff");
     const selected = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing selected patch");
     const patch = { session: session_id, block: selected.block_id };
+    await response(request("session.focus_block", { session_id, block_id }));
+    await response(request("session.own_block", { session_id, block_ids: [patch.block], mode: "take" }));
     await shows(patch, "+n.min(64)");
-    key(patch, "esc");
+    await until(() => inspectWindow().focused_block_id === patch.block, () => "Picker left focus in Reply");
+    await response(request("client.key", { session_id, key: { action: "press", key: "escape" } }));
     await until(() => layers().length === 1, () => "Native inspection did not return to chat");
+    assert.equal(inspectWindow().focused_block_id, block_id);
     assert.deepEqual(ranges, [{ threadId: "coast", fromTurnCount: 0, toTurnCount: 1 }]);
     const copy = action("controls");
     await pick("Copy…");

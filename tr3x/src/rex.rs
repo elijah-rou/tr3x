@@ -259,6 +259,42 @@ impl Rex {
             .context("Rex didn't say whether it showed the picker")
     }
 
+    pub async fn focus_picker_layer(&self, source: &str) -> Result<()> {
+        let Some((session, panel)) = here().await else {
+            return Ok(());
+        };
+        if panel == source {
+            return Ok(());
+        }
+        let script = format!(
+            r#"local source, panel = {}, {}
+local function front_panel()
+  local view = assert(rex.session.view{{}})
+  for _, w in ipairs(view.windows) do
+    if w.window_id == view.active_window_id then
+      local front = w.layers[#w.layers]
+      if front.kind == "floating" and front.state ~= "minimized" and front.blocks[1].block_id == panel then
+        return w.focused_block_id, front.blocks[1].owner
+      end
+    end
+  end
+end
+local focus, owner = front_panel()
+if not owner and (focus == source or focus == panel) then
+  rex.wait("block_owner_changed", {{ block_id = panel }}, 0.5)
+  focus, owner = front_panel()
+end
+if focus == source and owner then
+  assert(rex.session.focus_block{{ block_id = panel }})
+end
+return {{}}"#,
+            lua_str(source),
+            lua_str(&panel)
+        );
+        self.lua(&session, &script).await?;
+        Ok(())
+    }
+
     pub async fn layer(
         &self,
         block: &str,

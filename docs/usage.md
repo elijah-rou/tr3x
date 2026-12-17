@@ -7,7 +7,8 @@ Every key, command and setting. New to it? Start with [getting started](../READM
 Start in Reply with `/copy`, `/controls` or `/inspect`. Ctrl+D in an empty
 Reply also opens Thread Controls. With this build’s actions loaded on the Rex
 server and a single app attached to the session, these open [Rex’s picker](https://www.superlogical.com/rex/docs/customize/custom-ui).
-Type to filter, press Enter to choose or Esc to cancel.
+Type to filter and press Enter to choose. On Mac, Esc clears the filter.
+With the search field empty, Esc closes the picker.
 
 In apps that list server actions, ⌘⇧P also offers **Copy from Thread…**,
 **Thread Controls…** and **Inspect Turns…**. If a remote server’s actions

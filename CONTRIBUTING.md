@@ -39,10 +39,12 @@ For a device check, use the [demo data](#screenshots-without-your-own-threads) b
 To test the native pickers, load this build’s actions on the test Rex server
 with the same tr3x state directory as the demo. With one app connected, use
 Ctrl+D in an empty Reply and enter `/copy`, `/controls` and `/inspect` in turn.
-Check for Rex’s own picker, type to filter, press Esc and check that focus returns
-to Reply. Try the corresponding actions in ⌘⇧P if the app lists them. Choose a
-saved turn diff and check that Esc closes it. With a second app connected,
-check that the copy list opens over the thread and the other app gets no prompt.
+Check for Rex’s own picker and room to type the filter even on a long thread
+title. On Mac, Esc clears the filter and another Esc returns to Reply. Try the
+corresponding actions in ⌘⇧P if the app lists them. Choose a saved turn diff.
+Without clicking, press Esc once and verify the diff closes and Reply has focus.
+With a second app connected, check that the copy list opens over the thread
+and the other app gets no prompt.
 In the floating inspector Esc should return to the list first.
 
 In Rex, open `/copy` and paste the code into a disposable editor. Check that the active
