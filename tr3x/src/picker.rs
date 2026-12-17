@@ -22,6 +22,7 @@ pub struct Item {
     pub detail: String,
     pub icon: Option<Icon>,
     pub rex_icon: Option<&'static str>,
+    pub shortcut: Option<&'static str>,
     /// Items with a section print under its heading, in the order they come.
     pub section: Option<String>,
 }
@@ -34,6 +35,7 @@ impl Item {
             detail: String::new(),
             icon: None,
             rex_icon: None,
+            shortcut: None,
             section: None,
         }
     }
@@ -223,10 +225,14 @@ impl Menu {
             let label = fit(&item.label, room);
             let detail_room =
                 room.saturating_sub(unicode_width::UnicodeWidthStr::width(label.as_str()) + 2);
-            let detail = if item.detail.is_empty() || detail_room < 4 {
+            let detail = item
+                .shortcut
+                .filter(|key| key.len() <= detail_room)
+                .unwrap_or(&item.detail);
+            let detail = if detail.is_empty() || detail_room < 4 {
                 String::new()
-            } else if self.details_right {
-                let detail = fit(&item.detail, detail_room);
+            } else if self.details_right || item.shortcut.is_some() {
+                let detail = fit(detail, detail_room);
                 let gap = detail_room + 1
                     - unicode_width::UnicodeWidthStr::width(detail.as_str()).min(detail_room);
                 format!("{}{DIM}{detail}{RESET}", " ".repeat(gap))
@@ -238,7 +244,7 @@ impl Menu {
                 format!(
                     "  {}{DIM}{}{RESET}",
                     " ".repeat(pad),
-                    fit(&item.detail, detail_room.saturating_sub(pad))
+                    fit(detail, detail_room.saturating_sub(pad))
                 )
             };
             let label = if on {
@@ -715,6 +721,18 @@ mod tests {
             kind: crossterm::event::KeyEventKind::Press,
             state: KeyEventState::NONE,
         }
+    }
+
+    #[test]
+    fn a_shortcut_never_loses_its_last_key() {
+        let mut row = Item::new("copy", "T3 Copy…");
+        row.shortcut = Some("Ctrl+Shift+C");
+        let mut menu = Menu::new(vec![row], None);
+        let mut painter = Painter::default();
+        let mut render = |width| menu.lines(&mut painter, 0, width, 1).join("");
+        let narrow = render(21);
+        assert!(narrow.contains("T3 Copy…") && !narrow.contains("Ctrl"));
+        assert!(render(35).contains("Ctrl+Shift+C"));
     }
 
     #[test]

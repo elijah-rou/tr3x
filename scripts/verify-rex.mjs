@@ -207,9 +207,11 @@ async function palette(chat, layers, preview = false) {
   function action(name) {
     return request("client.action", { session_id, block_id, action: prefix + name, origin: "palette" });
   }
-  async function pick(label, choose = true) {
+  async function pick(label, choose = true, expectedTitle) {
     const { call_id, prompt } = await until(() => prompts.shift(), () => "Missing native picker for " + label);
     assert(!JSON.stringify(prompt).includes("never-in-a-picker"));
+    assert(!JSON.stringify(prompt).includes("unsentdraft"));
+    if (expectedTitle) assert.equal(prompt.title, expectedTitle);
     if (prompt.title === "Copy") {
       assert(!/Messages · Markdown|Code blocks|Commands/.test(JSON.stringify(prompt.items)));
       const icons = Object.fromEntries(prompt.items.map(item => [item.title, item.icon]));
@@ -220,11 +222,18 @@ async function palette(chat, layers, preview = false) {
       assert.equal(icons["Copy thread link"], "link");
       assert.equal(icons["Expand preview…"], "document");
     }
-    if (prompt.title === "Commands") {
-      assert(prompt.items.some(item => item.title === "T3 Settings…"));
-      assert(prompt.items.some(item => item.title === "T3 Inspect turns…"));
-      assert(prompt.items.some(item => item.title === "Rex Command palette…"));
-      assert(!prompt.items.some(item => /Visual|Delete|Quit|Rex Settings|Approve Always/.test(item.title)));
+    if (prompt.title === "T3 Commands") {
+      assert.equal(prompt.placeholder, "Search T3 commands");
+      assert(prompt.items.every(item => item.title.startsWith("T3 ")));
+      assert(prompt.items.some(item => item.title === "T3 New thread…"));
+      assert(!prompt.items.some(item => /Visual|Delete|Quit|Approve Always/.test(item.title)));
+      for (const [title, detail] of [
+        ["T3 Settings…", "Ctrl+,"], ["T3 Inspect turns…", "Ctrl+Shift+I"],
+        ["T3 Copy…", "Ctrl+Shift+C"], ["T3 Agents dashboard…", "Ctrl+."],
+        ["T3 Thread controls…", "Ctrl+D"],
+      ]) {
+        assert.equal(prompt.items.find(item => item.title === title)?.detail, detail, title);
+      }
     }
     const item = prompt.items.find(row => row.title === label);
     assert(item, "Missing " + label + " in " + prompt.title);
@@ -294,6 +303,13 @@ async function palette(chat, layers, preview = false) {
     assert.equal(layers().length, 1);
     console.log("Native Settings showed scopes, rejected stale values and sent only the confirmed T3 field");
   }
+  async function dismissAgents() {
+    const dashboard = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing dashboard");
+    const board = { session: session_id, block: dashboard.block_id };
+    await shows(board, "Retry cap");
+    key(board, "esc");
+    await until(() => layers().length === 1, () => "Agents still open");
+  }
   async function dismissCopyLayer() {
     const layer = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing copy layer");
     const local = { session: session_id, block: layer.block_id };
@@ -322,25 +338,21 @@ async function palette(chat, layers, preview = false) {
       }},
       {name: "client.quit", kind: "client", title: "Quit"},
     ] }));
-    await shows(chat, "Ctrl+G Commands");
-    key(chat, ..."draft", "ctrl+g");
+    await shows(chat, "Ctrl+Shift+P Commands");
+    key(chat, ..."unsentdraft", "ctrl+shift+p");
     await pick("T3 Settings…");
     await pick("Thread", false);
-    await shows(chat, "draft");
-    key(chat, "ctrl+g");
+    await shows(chat, "unsentdraft");
+    key(chat, "ctrl+shift+p");
     await pick("T3 Inspect turns…");
     await pick("Turn diff", false);
-    await shows(chat, "draft");
-    key(chat, "ctrl+g");
+    await shows(chat, "unsentdraft");
+    key(chat, "ctrl+shift+p");
     await pick("T3 Agents dashboard…");
-    const dashboard = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing dashboard");
-    const board = { session: session_id, block: dashboard.block_id };
-    await shows(board, "Retry cap");
-    key(board, "esc");
-    await until(() => layers().length === 1, () => "Agents still open");
-    await shows(chat, "draft");
+    await dismissAgents();
+    await shows(chat, "unsentdraft");
     if (preview) {
-      key(chat, "ctrl+g");
+      key(chat, "ctrl+shift+p");
       await pick("T3 New thread…");
       const opened = await until(() => performed.shift(), () => "Missing new thread handoff");
       assert.equal(opened.action, "session.select");
@@ -351,19 +363,39 @@ async function palette(chat, layers, preview = false) {
       await shows({block: tab.layers[0].blocks[0].block_id}, "Atlas");
       run("window", "close", "-s", session_id, tab.window_id);
       await until(() => layers().length === 1, () => "New thread tab still open");
-      await shows(chat, "draft");
+      await shows(chat, "unsentdraft");
     }
-    key(chat, "ctrl+g");
-    await pick("Rex Command palette…");
-    const call = await until(() => performed.shift(), () => "Missing Rex command");
-    assert.equal(call.action, "client.palette.toggle");
-    assert.equal(call.block_id, block_id);
-    assert.equal(call.session_id, session_id);
-    assert.equal(layers().length, 1);
-    key(chat, "ctrl+u");
-    await shows(chat, "Ctrl+G Commands");
+    key(chat, "left", "left");
+    for (const [chord, label, title] of [
+      ["ctrl+shift+p", "T3 Settings…", "T3 Commands"],
+      ["ctrl+g", "T3 Inspect turns…", "T3 Commands"],
+      ["ctrl+d", "Settle thread", "Thread controls · Idle"],
+      ["ctrl+,", "Connections", preview ? "Settings · Preview" : "Settings"],
+      ["ctrl+shift+c", "Bounded retries", "Copy"],
+      ["ctrl+shift+i", "Turn diff", "Inspect turns"],
+    ]) {
+      key(chat, chord);
+      await pick(label, false, title);
+      await shows(chat, "unsentdraft");
+    }
+    key(chat, "ctrl+.");
+    await dismissAgents();
+    key(chat, "z");
+    await shows(chat, "unsentdrazft");
+    key(chat, "ctrl+e", "ctrl+u");
+    await shows(chat, "Ctrl+Shift+P Commands");
+    key(chat, "/", ..."ins");
+    await shows(chat, "Review tool calls and changes by turn");
+    await shows(chat, "/ins");
+    key(chat, "ctrl+shift+p");
+    await pick("T3 Copy…", false, "T3 Commands");
+    key(chat, "x");
+    await shows(chat, "/insx");
+    key(chat, "ctrl+c");
+    await shows(chat, "Ctrl+Shift+P Commands");
+    assert.deepEqual(performed, []);
     assert.equal(commands.length, before);
-    if (!preview) console.log("Ctrl+G opened T3 Settings, Inspect, Agents and the Rex palette while preserving a draft");
+    if (!preview) console.log("T3-only search and direct shortcuts preserved Reply text and cursor in native pickers");
     await checkSettings();
     await response(request("session.own_block", { session_id, block_ids: [block_id], mode: "take" }));
     const address = "https://example.invalid/example?a=1&b=2";
@@ -474,15 +506,16 @@ async function palette(chat, layers, preview = false) {
       await dismissCopyLayer();
       run("send", "--submit", "-b", block_id, "/copy");
       await dismissCopyLayer();
-      key(chat, "ctrl+g");
+      key(chat, ..."unsentdraft", "left", "left", "ctrl+shift+p");
       const search = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing private command search");
       const fallback = { session: session_id, block: search.block_id };
       await shows(fallback, "T3 Inspect turns");
+      await shows(fallback, "Ctrl+Shift+I");
       key(fallback, ..."t3", "space", ..."settings", "enter");
       await shows(fallback, "Connections");
       key(fallback, "esc");
       await until(() => layers().length === 1, () => "Settings still open after search");
-      key(chat, "ctrl+g");
+      key(chat, "ctrl+shift+p");
       const second = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing second command search");
       const inspectPanel = { session: session_id, block: second.block_id };
       await shows(inspectPanel, "T3 Inspect turns");
@@ -490,6 +523,12 @@ async function palette(chat, layers, preview = false) {
       await shows(inspectPanel, "Turn diff");
       key(inspectPanel, "esc");
       await until(() => layers().length === 1, () => "Inspect still open after search");
+      key(chat, "ctrl+shift+c");
+      await dismissCopyLayer();
+      key(chat, "z");
+      await shows(chat, "unsentdrazft");
+      key(chat, "ctrl+c");
+      await shows(chat, "Ctrl+Shift+P Commands");
       assert.deepEqual(prompts, []);
       assert.deepEqual(performed, []);
       await response(action("settings"));
@@ -716,7 +755,7 @@ async function sideBySide() {
       await shows(chat, "unfinished");
       key(chat, "ctrl+u");
       await until(() => program() === exe, () => "Reply did not refresh after replacing Preview");
-      await shows(chat, "Ctrl+G Commands");
+      await shows(chat, "Ctrl+Shift+P Commands");
       checkSessions();
     }
     await palette(chat, layers, true);

@@ -70,8 +70,8 @@ pub const ALL: &[Action] = &[
     },
     Action {
         id: "t3_commands",
-        title: "Search Commands…",
-        keywords: "t3 rex search actions command palette settings inspect",
+        title: "Search T3 Commands…",
+        keywords: "t3 search actions command palette settings inspect",
         args: &["panel", "commands"],
         layer: true,
         ..NONE

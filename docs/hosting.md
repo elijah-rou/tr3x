@@ -50,8 +50,9 @@ Preview. The regular installation keeps its own update policy.
   **T3 Code** without installing anything locally. Adding a session leaves
   their current selection alone.
 - The actions have a **Preview ·** prefix in clients that list server actions.
-  Press Ctrl+G in Preview’s Reply to search its commands, or Ctrl+D in an
-  empty Reply for thread controls. Global shortcuts still target the regular build.
+  In Preview’s Reply, press Ctrl+Shift+P to search [T3 commands](usage.md#keys-and-commands)
+  or Ctrl+D for thread controls. Both work while drafting. Global shortcuts
+  still target the regular build.
 - The two sessions use the same T3 connections. Sending, renaming, settling
   and changing T3 settings affect the same underlying data. Opening a Preview
   tab leaves its read status alone. Closing a Preview tab hides it in Preview

@@ -1102,7 +1102,9 @@ impl Composer {
             column,
         ));
         let (r, c) = (top + laid.cursor.0, left + PROMPT + 1 + laid.cursor.1);
-        let hint_room = width.saturating_sub(laid.cursor.1 + 1);
+        let hint_room = width
+            .saturating_sub(laid.cursor.1 + 1)
+            .min(self.cols.saturating_sub(c));
         if let Some(hint) = self.slash.hint().filter(|_| hint_room >= 4) {
             let hint = fit(hint, hint_room);
             text.push_str(&format!("\x1b[{r};{c}H{}{DIM}{hint}{RESET}", self.fill));
@@ -1121,13 +1123,14 @@ impl Composer {
             && self.images.is_empty()
             && self.pending().is_none()
             && self.secret().is_none()
-            && hint_room >= 16
+            && let Some(hint) = [
+                "Ctrl+Shift+P Commands   Ctrl+D Controls",
+                "Ctrl+Shift+P Commands",
+                "Ctrl+Shift+P",
+            ]
+            .into_iter()
+            .find(|hint| hint.len() < hint_room)
         {
-            let hint = if hint_room >= 35 {
-                "Ctrl+G Commands   Ctrl+D Controls"
-            } else {
-                "Ctrl+G Commands"
-            };
             text.push_str(&format!("\x1b[{r};{c}H{}{DIM} {hint}{RESET}", self.fill));
         }
         // The cursor hides while a button has focus, as it does on a chip in a new thread.
@@ -1746,12 +1749,11 @@ impl Composer {
             });
             return;
         }
-        if key.code == KeyCode::Char('g')
-            && key.modifiers == KeyModifiers::CONTROL
-            && self.secret().is_none()
-        {
-            self.escape = Escape::default();
-            self.panel(crate::panel::View::Commands);
+        if let Some(view) = shortcut(key) {
+            if self.secret().is_none() {
+                self.escape = Escape::default();
+                self.panel(view);
+            }
             return;
         }
         let again = self.escape.again(&key);
@@ -1862,15 +1864,6 @@ impl Composer {
             KeyCode::Backspace if self.editor.cursor == 0 && !self.images.is_empty() => {
                 self.images.pop();
             }
-            KeyCode::Char('d')
-                if ctrl
-                    && self.editor.text.is_empty()
-                    && self.images.is_empty()
-                    && self.pending().is_none()
-                    && !secret =>
-            {
-                self.panel(crate::panel::View::Controls)
-            }
             KeyCode::Char('x') if ctrl => self.command("stop"),
             KeyCode::Char('r') if ctrl && !self.unsent.is_empty() && !secret => self.recover(),
             KeyCode::Tab | KeyCode::BackTab => self.pick(Field::Model),
@@ -1878,6 +1871,24 @@ impl Composer {
                 edit(&mut self.editor, key);
             }
         }
+    }
+}
+
+fn shortcut(key: KeyEvent) -> Option<crate::panel::View> {
+    use crate::panel::View;
+    let KeyCode::Char(c) = key.code else {
+        return None;
+    };
+    const CTRL: KeyModifiers = KeyModifiers::CONTROL;
+    const CTRL_SHIFT: KeyModifiers = CTRL.union(KeyModifiers::SHIFT);
+    match (key.modifiers, c.to_ascii_lowercase()) {
+        (CTRL_SHIFT, 'p') | (CTRL, 'g') => Some(View::Commands),
+        (CTRL_SHIFT, 'c') => Some(View::Copy),
+        (CTRL_SHIFT, 'i') => Some(View::Inspect),
+        (CTRL, 'd') => Some(View::Controls),
+        (CTRL, ',') => Some(View::Settings),
+        (CTRL, '.') => Some(View::Agents),
+        _ => None,
     }
 }
 
@@ -2350,7 +2361,7 @@ fn thread_instance(thread: &Value) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Done, Editor, Escape, edit, follow, wrap};
+    use super::{Done, Editor, Escape, edit, follow, shortcut, wrap};
     use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     use serde_json::{Value, json};
     use t3client::env::{IfBusy, WatchEvent};
@@ -2527,13 +2538,83 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn ctrl_d_still_edits_a_draft() {
+    async fn an_empty_reply_shows_only_shortcuts_that_fit() {
+        let mut reply = reply_on_codex();
+        for (cols, hint) in [
+            (80, "Ctrl+Shift+P Commands   Ctrl+D Controls"),
+            (32, "Ctrl+Shift+P Commands"),
+            (22, "Ctrl+Shift+P"),
+            (16, ""),
+        ] {
+            reply.cols = cols;
+            reply.column = crate::width::ChatWidth::Full.column(cols);
+            let drawn = reply.draw(1, true);
+            assert_eq!(drawn.contains("Ctrl+"), !hint.is_empty(), "{cols}");
+            assert!(
+                drawn.contains(&format!("{hint}{}", crate::chat::RESET)),
+                "{cols}"
+            );
+        }
+    }
+
+    #[test]
+    fn shortcuts_require_the_exact_modifiers() {
+        use crate::panel::View;
+        let ctrl = KeyModifiers::CONTROL;
+        let shift = KeyModifiers::SHIFT;
+        let key = |c, mods| shortcut(KeyEvent::new(KeyCode::Char(c), mods));
+        assert!(matches!(key('P', ctrl | shift), Some(View::Commands)));
+        assert!(matches!(key('c', ctrl | shift), Some(View::Copy)));
+        assert!(matches!(key('I', ctrl | shift), Some(View::Inspect)));
+        assert!(key('p', KeyModifiers::SUPER | shift).is_none());
+        assert!(key('p', ctrl | shift | KeyModifiers::ALT).is_none());
+        for c in ['p', 'c', 'i'] {
+            assert!(key(c, ctrl).is_none());
+        }
+        for c in ['p', 'c', 'i', 'g', 'd', ',', '.'] {
+            assert!(key(c, KeyModifiers::NONE).is_none());
+        }
+    }
+
+    #[tokio::test]
+    async fn shortcuts_preserve_a_multiline_draft_and_its_pictures() {
         let mut b = Bench::new();
-        b.draft("abc", &[]).await;
+        let text = "first\nsecond";
+        b.draft(text, &["draft.png"]).await;
+        b.reply.editor.cursor = 8;
+        let ctrl = KeyModifiers::CONTROL;
+        let shifted = ctrl | KeyModifiers::SHIFT;
+        for (c, mods) in [
+            ('p', shifted),
+            ('c', shifted),
+            ('i', shifted),
+            (',', ctrl),
+            ('.', ctrl),
+            ('d', ctrl),
+            ('g', ctrl),
+        ] {
+            b.reply.key(KeyEvent::new(KeyCode::Char(c), mods));
+            assert_eq!(b.reply.editor.string(), text);
+            assert_eq!(b.reply.editor.cursor, 8);
+            assert_eq!(names(&b.reply.images.images()), ["draft.png"]);
+        }
+        b.reply.key(KeyEvent::new(KeyCode::Char('c'), ctrl));
+        assert!(b.reply.editor.text.is_empty() && b.reply.images.is_empty());
+    }
+
+    #[tokio::test]
+    async fn delete_edits_reply_and_ctrl_d_still_edits_other_inputs() {
+        let mut b = Bench::new();
+        b.draft("abcd", &[]).await;
         b.reply.editor.cursor = 1;
         b.reply
-            .key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
-        assert_eq!(b.reply.editor.string(), "ac");
+            .key(KeyEvent::new(KeyCode::Delete, KeyModifiers::NONE));
+        assert_eq!(b.reply.editor.string(), "acd");
+        assert!(edit(
+            &mut b.reply.editor,
+            KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL)
+        ));
+        assert_eq!(b.reply.editor.string(), "ad");
     }
 
     #[tokio::test]
@@ -3018,6 +3099,25 @@ mod tests {
             crate::ask::line(b.reply.state.as_ref().unwrap()).as_deref(),
             Some("GitHub token")
         );
+    }
+
+    #[tokio::test]
+    async fn panel_keys_leave_a_secret_private_and_intact() {
+        let mut b = asked_for_a_secret("pending");
+        let background = b.reply.tx.strong_count();
+        b.reply.editor.insert("hidden");
+        b.reply.editor.cursor = 3;
+        let ctrl = KeyModifiers::CONTROL;
+        for c in ['c', 'p', 'i'] {
+            b.reply
+                .key(KeyEvent::new(KeyCode::Char(c), ctrl | KeyModifiers::SHIFT));
+        }
+        for c in ['d', 'g', '.', ','] {
+            b.reply.key(KeyEvent::new(KeyCode::Char(c), ctrl));
+        }
+        assert_eq!(b.reply.tx.strong_count(), background);
+        assert_eq!(b.reply.editor.string(), "hidden");
+        assert_eq!(b.reply.editor.cursor, 3);
     }
 
     /// Enter gives the secret, never a message: the input empties with its undo, and nothing

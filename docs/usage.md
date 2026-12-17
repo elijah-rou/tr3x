@@ -4,26 +4,37 @@ Every key, command and setting. New to it? Start with [getting started](../READM
 
 ## Keys and commands
 
-Press **Ctrl+G** in Reply, even with a draft, then type `t3 settings`, `t3 inspect`,
-`t3 copy` or `t3 agents`. Enter opens the selection. The shortcut belongs to the
-session you’re in, so it also works in Preview alongside a regular installation.
+Press **Ctrl+Shift+P** in Reply to search T3 Code commands. Type `settings`,
+`inspect`, `copy` or `agents` and press Enter. You can include the prefix,
+as in `t3 settings`. **Ctrl+G** is an alias. On Mac, **Cmd+Shift+P** opens
+Rex’s own command palette.
 
-With this build’s actions loaded on the Rex server and one supported app
-attached, [Rex’s picker](https://www.superlogical.com/rex/docs/customize/custom-ui)
-also offers navigation and actions available on that device. Try `rex find`
-or choose **Rex Command palette…** to search the app’s full palette.
-The panel fallback below searches T3 commands only.
+| In Reply | Shortcut | Other way |
+| --- | --- | --- |
+| T3 commands | Ctrl+Shift+P | Ctrl+G |
+| Settings | Ctrl+Comma (`Ctrl+,`) | `/settings` |
+| Inspect turns | Ctrl+Shift+I | `/inspect` |
+| Copy from thread | Ctrl+Shift+C | `/copy` |
+| Agent dashboard | Ctrl+Period (`Ctrl+.`) | `/agents` |
+| Thread controls | Ctrl+D | `/controls` |
 
-![T3 commands in the floating Rex panel](assets/commands.png)
+These shortcuts work in the focused session, including Preview. You can use
+them with an empty Reply, midway through a draft or while completing a slash
+command. Dismiss the picker to keep typing at the same position. Your text
+and attached pictures stay in Reply. Shortcuts pause during secret entry.
 
-Ctrl+D in an empty Reply opens Thread Controls directly. You can still
-enter `/copy`, `/controls`, `/settings` or `/inspect` in Reply.
-Type to filter and press Enter to choose. On Mac, Esc clears the filter.
-With the search field empty, Esc closes the picker.
+To delete the character after the cursor in Reply, press Forward Delete
+(Fn+Delete on a Mac keyboard). Ctrl+D still deletes forward in New Thread
+and Rename.
 
-In apps that list server actions, ⌘⇧P also offers **Copy from Thread…**,
-**Thread Controls…**, **Settings…**, **Search Commands…** and **Inspect Turns…**.
-If a remote server’s actions don’t appear there, press Ctrl+G in Reply.
+With one supported app attached and this build’s actions loaded on the Rex
+server, tr3x uses [Rex’s picker](https://www.superlogical.com/rex/docs/customize/custom-ui).
+The native command list also includes T3 navigation, such as New thread and
+Open project. Type to filter and press Enter to choose. On Mac, Esc clears
+a filter. With the filter empty, Esc closes the picker. In apps that list
+server actions, you can also choose **Search T3 Commands…** in Rex’s palette.
+
+![T3 commands and direct shortcuts in the floating Rex panel](assets/commands.png)
 
 Rex sends picker prompts to every connected app. When tr3x sees another app,
 it keeps these lists in a floating panel over the thread. Anyone viewing that
@@ -36,13 +47,13 @@ picker only when the sole app is attached to the target session.
 | Empty session | With no open threads you get a **New Thread** tab with the keys that matter. With no projects in T3 yet, it opens on a folder to add as one. If T3 Code isn't running, the tab says so and carries on once it is. |
 | New thread | ⌘T or + in the T3 Code session, or ⌃⌘N anywhere. Type the first message; the chips under it pick the project, model, effort, access, and Local or New worktree and its base branch. **Add folder…** in the project chip adds a project: type a path, Tab completes it. Tab moves to the chips, Enter or a click opens one, typing filters. Enter sends. The tab becomes the thread's. |
 | Reply | Type in Reply, Enter to send. One chip under it shows the model, effort and access, and beside it any provider usage limits at 20% remaining or less, yellow at 20% and red at 10%. A message to a running thread steers it or queues behind it, as T3's Follow-up behavior setting says; ⌘Enter does the other for one message, as in T3. Shift+Enter, Alt+Enter or Ctrl+J for a new line; Reply grows with the text, up to 8 lines or 35% of the window, and shrinks back once sent. Typing in the conversation moves you to Reply. A send that fails puts your text and pictures back; if you've started something new by then, they wait under a red **Unsent message** line and ⌃R brings them back ahead of it. With T3's prompt suggestions on (T3 0.1.12 or later), the empty input shows a dimmed guess at your next message after a finished turn; Tab takes it, Esc puts it away, typing hides it. |
-| Typing keys | As in Claude Code and Codex: Esc twice clears the input and its pictures, and ⌘Z brings the text back; Esc on an empty input stops a running thread; ↑ at the start brings back what you sent before, ↓ goes forward again and back to what you'd typed. As in any Mac text field: ↑ ↓ and ⌘← ⌘→ by the rows on screen, ⌥← ⌥→ by word, ⌥↑ ⌥↓ by paragraph, ⌘↑ ⌘↓ to the start and end; ⌘⌫ ⌥⌫ ⌘⌦ ⌥⌦ delete to the row's start, a word, to the row's end, the next word; ⌘Z ⌘⇧Z undo and redo; ⌃A ⌃E ⌃B ⌃F ⌃P ⌃N ⌃D ⌃H ⌃K ⌃Y ⌃T ⌃O, with ⌃U and ⌃W as in a shell. The same keys work in New Thread and Rename. |
-| Command search | Press Ctrl+G in Reply and type a few words. Try `t3 copy` or `t3 inspect`. |
-| Copy | Press ⌃⌘Y or enter `/copy`. Choose the text directly or use **Expand preview…** to [search and read full messages](#copying-text). |
-| Thread controls | Press Ctrl+D in an empty Reply, enter `/controls` or choose **Thread Controls…** in the palette. See the project, branch, model, context and current activity. Type to filter actions. Stop and Archive ask first. While work is running or a question is pending, the controls hide Settle and Archive. Ctrl+D still deletes the next character in a draft. |
-| Settings | Enter `/settings` or choose **Settings…** in Thread Controls. [Choose the scope](#settings) before changing a preference. |
-| Inspect turns | Enter `/inspect` or choose **Inspect Turns…**. Filter recent tools and ready checkpoints by turn, then click or press Enter. Scroll with the wheel, arrows or Page Up and Page Down. C copies the view. After a native selection, Esc returns to chat. In a floating panel, Esc returns to the list and a second Esc closes it. A turn diff compares saved T3 checkpoints, independent of the files on disk now. Only the current thread’s own history is shown. [See a saved diff](assets/inspect.png). |
-| Agent dashboard | For pane status, open the **Activity** sidebar or choose **View Activity…** in Rex on Mac. For T3 details, type `/agents`, choose **Agent Dashboard…** from the palette or open it from Thread Controls. The [live list](#agent-dashboard) groups threads first by activity and then by project. Type a machine, project, branch, model or title to filter. Enter shows details, including provider limits when available. Jump to a tab on this device, open T3 or inspect turns. For a completed subagent, use its parent’s tab. The list keeps recent results from settled children while their parent is open. Find Thread has older threads. |
+| Typing keys | As in Claude Code and Codex: Esc twice clears the input and its pictures, and ⌘Z brings the text back; Esc on an empty input stops a running thread; ↑ at the start brings back what you sent before, ↓ goes forward again and back to what you'd typed. As in any Mac text field: ↑ ↓ and ⌘← ⌘→ by the rows on screen, ⌥← ⌥→ by word, ⌥↑ ⌥↓ by paragraph, ⌘↑ ⌘↓ to the start and end; ⌘⌫ ⌥⌫ ⌘⌦ ⌥⌦ delete to the row's start, a word, to the row's end, the next word; ⌘Z ⌘⇧Z undo and redo; ⌃A ⌃E ⌃B ⌃F ⌃P ⌃N ⌃H ⌃K ⌃Y ⌃T ⌃O, with ⌃U and ⌃W as in a shell. The same keys work in New Thread and Rename. |
+| Command search | Press Ctrl+Shift+P in Reply and type a few words. Try `t3 copy` or `t3 inspect`. |
+| Copy | Press Ctrl+Shift+C or enter `/copy`. Choose the text directly or use **Expand preview…** to [search and read full messages](#copying-text). |
+| Thread controls | Press Ctrl+D in Reply, enter `/controls` or choose **Thread Controls…** in the palette. See the project, branch, model, context and current activity. Type to filter actions. Stop and Archive ask first. While work is running or a question is pending, the controls hide Settle and Archive. |
+| Settings | Press Ctrl+Comma, enter `/settings` or choose **Settings…** in Thread Controls. [Choose the scope](#settings) before changing a preference. |
+| Inspect turns | Press Ctrl+Shift+I, enter `/inspect` or choose **Inspect Turns…**. Filter recent tools and ready checkpoints by turn, then click or press Enter. Scroll with the wheel, arrows or Page Up and Page Down. C copies the view. After a native selection, Esc returns to chat. In a floating panel, Esc returns to the list and a second Esc closes it. A turn diff compares saved T3 checkpoints, independent of the files on disk now. Only the current thread’s own history is shown. [See a saved diff](assets/inspect.png). |
+| Agent dashboard | For pane status, open the **Activity** sidebar or choose **View Activity…** in Rex on Mac. For T3 details, press Ctrl+Period, type `/agents`, choose **Agent Dashboard…** from the palette or open it from Thread Controls. The [live list](#agent-dashboard) groups threads first by activity and then by project. Type a machine, project, branch, model or title to filter. Enter shows details, including provider limits when available. Jump to a tab on this device, open T3 or inspect turns. For a completed subagent, use its parent’s tab. The list keeps recent results from settled children while their parent is open. Find Thread has older threads. |
 | Pictures | Paste a picture or screenshot (⌘V), or drop an image file, into Reply. It shows as a chip above the input and goes with the next message; click its ✕, or Backspace at the start of the input, to take it off. Pictures you send show in the conversation. From another device, it needs Rex 1853 or later, which copies the picture to the machine the pane runs on. |
 | Model | Click the chip under Reply, press Tab there, or type `/model`. One picker: every enabled provider's models, then the model's efforts and access; ← → switch between them. The choice applies to the next message. |
 | Approve | Click **Approve**, **Always** or **Decline** over the input, or Tab to them and Enter. `a`, `s` or `d` then Enter does the same. Anything else you type is a reply. **Approve**, **Approve Always** and **Decline** in the palette do the same for the thread in front of you. When it isn't waiting, Approve and Decline answer the one ⌃⌘I goes to; Always answers only the thread you're in. |
@@ -65,7 +76,7 @@ picker only when the sole app is attached to the target session.
 | Snooze | `/snooze 1h`, `/snooze 2h`, `/snooze tomorrow`, or **Snooze Thread…** in the palette, which offers a few and takes any time typed in. The way to put a thread away without settling it. |
 | Commands | `/controls` `/settings` `/copy` `/inspect` `/agents` `/steer …` `/clear` `/settle` `/unsettle` `/snooze` `/wake` `/pin` `/unpin` `/rename` `/retitle` `/fork` `/archive` `/delete` `/stop` `/force-stop` `/model` `/effort` `/mode` `/open` `/browse` `/pr` `/width` `/details` `/status`. `/` lists these with the agent's own commands and skills; typing filters, Tab or Enter completes. `$` lists only the skills, and `@` the thread's files and folders, anywhere in a message. A command the thread's machine is too old for isn't listed. |
 | Updates | tr3x checks once a day and installs its own updates; `tr3x updates notify` makes it ask first, `tr3x updates off` stops it checking. A tab picks up a new version once nothing's typed in it. When a machine's T3 is behind, Reply says `T3 update · /update`. `/update`, **Update tr3x, T3 and Rex…** in the palette, or `tr3x update` in a terminal lists what's out and installs it on Enter: the T3 Code app downloads its update and restarts to install it, asking first while threads run there (T3 picks them up again after); a machine running T3's background service updates and restarts by itself. A machine running a plain `t3 serve` is updated there. The Rex app on each Mac attached here updates last and relaunches; your tabs keep running (needs Remote Control on in Rex's settings there). `tr3x update --check` only lists. |
-| Keys | Ctrl+G search commands · Ctrl+D controls in an empty Reply · ⌃⌘N new thread · ⌃⌘O open a project · ⌃⌘A answer what's waiting · ⌃⌘I go to the thread that needs you · ⌃⌘[ from a subagent to the thread it works for · ⌃⌘] from a thread to its subagent · ⌃⌘T fit the panes to this device · ⌃⌘B open a link, document, diff or simulator |
+| Global keys in a regular installation | ⌃⌘Y copy from thread · ⌃⌘N new thread · ⌃⌘O open a project · ⌃⌘A answer what's waiting · ⌃⌘I go to the thread that needs you · ⌃⌘[ from a subagent to the thread it works for · ⌃⌘] from a thread to its subagent · ⌃⌘T fit the panes to this device · ⌃⌘B open a link, document, diff or simulator |
 | Palette | Apps that show server actions list them in Rex's command palette (⌘⇧P) under **T3 Code**. To give an action a key, add a line like `rex.bind("ctrl+cmd+s", "t3_settle")` to `~/.config/rex/init.lua`. |
 | Shortcuts | Shortcuts' **Run Rex Action** lists every **T3 Code** action, for Siri, a widget or a hotkey. Go to Thread That Needs You, New Thread and Find Thread… work from anywhere. The rest act on the thread in Rex's last window, and stop with "Go to a T3 thread first" when it isn't one. A Rex action takes no input, so to start a thread by voice or from a widget, use Shortcuts' **Run Command** on the host instead: `tr3x new --prompt "…"`, with **Ask for Input** or **Dictate Text** before it. It launches in the project you worked in last (`--project name` or `--folder path` to pick), with T3's defaults for it, and opens the tab. It runs on iPhone and iPad as well as the Mac, since the command runs on the host. |
 | Finder | **New T3 Thread Here** in a folder's Quick Actions (or Services menu) asks what to do, then starts a thread in the project that holds that folder, or makes the folder one. `tr3x install` adds it on a Mac; give it a key in System Settings → Keyboard → Keyboard Shortcuts → Services. |
@@ -102,7 +113,7 @@ to 1 MiB. For a selection already on screen, use Rex’s **Enter Copy Mode**.
 
 ## Settings
 
-Press Ctrl+G in Reply and search for `t3 settings`, or choose **Settings…**
+Press Ctrl+Comma in Reply, search for `t3 settings` with Ctrl+Shift+P or choose **Settings…**
 from thread controls. The opening menu shows the current model, machine and access
 to shared preferences. Type to filter a list. Choose a value marked **Current**
 to go back without saving.

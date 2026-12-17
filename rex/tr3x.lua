@@ -147,53 +147,19 @@ local NAVIGATION = {
   { "child", "Go to subagent", "branch" },
   { "browse", "Open links and files…", "globe" },
 }
-local CLIENT = {
-  { "client.palette.toggle", "Command palette…", "terminal" },
-  { "client.settings", "Settings…", "gear" },
-  { "client.find.open", "Find in pane…", "document" },
-  { "client.sidebar.activity.toggle", "Toggle activity", "star" },
-  { "client.sidebar.toggle", "Toggle sidebar", "folder" },
-  { "pane.copy_mode.enter", "Enter copy mode", "document" },
-  { "pane.zoom", "Zoom pane", "terminal" },
-  { "client.tab.next", "Next tab", "tag" },
-  { "client.tab.previous", "Previous tab", "tag" },
-}
-
-local function add_commands(prompt, app)
+local function add_commands(prompt)
   local actions = {}
   for _, cmd in ipairs(NAVIGATION) do
     local id = "go:" .. cmd[1]
     table.insert(prompt.items, { id = id, title = "T3 " .. cmd[2], icon = cmd[3] })
     actions[id] = action_name("t3_" .. cmd[1])
   end
-  local info = rex.call("client.inspect", { client_id = app.client_id })
-  local available = {}
-  for _, entry in ipairs((info and info.actions) or {}) do
-    available[entry.name] = true
-  end
-  for _, cmd in ipairs(CLIENT) do
-    if available[cmd[1]] then
-      local id = "rex:" .. cmd[1]
-      table.insert(prompt.items, { id = id, title = "Rex " .. cmd[2], icon = cmd[3] })
-      actions[id] = cmd[1]
-    end
-  end
   return actions
 end
 
-local function run_command(ctx, app, action)
-  if action:find(".", 1, true) then
-    if ctx.client_id == app.client_id then
-      rex.client.queue(action)
-    else
-      local _, err = rex.call("client.perform", { client_id = app.client_id, action = action,
-        session_id = ctx.session_id, block_id = ctx.block_id, origin = "key" })
-      if err then error(err, 0) end
-    end
-  else
-    local _, err = rex.invoke(action)
-    if err then error(err, 0) end
-  end
+local function run_command(action)
+  local _, err = rex.invoke(action)
+  if err then error(err, 0) end
 end
 
 local function pick_panel(ctx, view)
@@ -202,13 +168,13 @@ local function pick_panel(ctx, view)
   local app = only_app(ctx)
   if data == "null" or not app then return false end
   local prompt = rex.json.decode(data)
-  local actions = view == "commands" and add_commands(prompt, app) or {}
+  local actions = view == "commands" and add_commands(prompt) or {}
   local choice, why = rex.ui.pick(prompt)
   if choice == nil then return not unasked(why) end
   local current = only_app(ctx)
   if not current or current.client_id ~= app.client_id then return true end
   if actions[choice] then
-    run_command(ctx, app, actions[choice])
+    run_command(actions[choice])
     return true
   end
   local args = { "panel", view, "--choice", choice }
@@ -221,7 +187,7 @@ local function pick_panel(ctx, view)
       return true
     end
     if ACTION[id] or id == "find" or (id == "fork" and ctx.client_id == app.client_id) then
-      run_command(ctx, app, action_name("t3_" .. id))
+      run_command(action_name("t3_" .. id))
       return true
     end
     local ask = ASK["t3_" .. id]

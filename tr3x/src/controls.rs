@@ -173,23 +173,24 @@ fn commands(mut rows: Vec<Item>) -> Vec<Item> {
         _ => 6,
     });
     for row in &mut rows {
-        let (name, icon) = match row.id.as_str() {
-            "settings" => ("Settings…", "gear"),
-            "agents" => ("Agents dashboard…", "folder"),
-            "inspect" => ("Inspect turns…", "code"),
-            "copy" => ("Copy…", "document"),
-            "find" => ("Find thread…", "folder"),
-            "model" => ("Model, effort and access…", "star"),
-            "snooze" => ("Snooze thread…", "clock"),
-            "controls" => ("Thread controls…", "terminal"),
-            "open" | "link" => (row.label.as_str(), "link"),
-            "pr" | "fork" => (row.label.as_str(), "branch"),
-            _ => (row.label.as_str(), "tag"),
+        let (name, icon, shortcut) = match row.id.as_str() {
+            "settings" => ("Settings…", "gear", Some("Ctrl+,")),
+            "agents" => ("Agents dashboard…", "folder", Some("Ctrl+.")),
+            "inspect" => ("Inspect turns…", "code", Some("Ctrl+Shift+I")),
+            "copy" => ("Copy…", "document", Some("Ctrl+Shift+C")),
+            "find" => ("Find thread…", "folder", None),
+            "model" => ("Model, effort and access…", "star", None),
+            "snooze" => ("Snooze thread…", "clock", None),
+            "controls" => ("Thread controls…", "terminal", Some("Ctrl+D")),
+            "open" | "link" => (row.label.as_str(), "link", None),
+            "pr" | "fork" => (row.label.as_str(), "branch", None),
+            _ => (row.label.as_str(), "tag", None),
         };
         row.label = format!("T3 {name}");
         row.detail.clear();
         row.section = None;
         row.rex_icon = Some(icon);
+        row.shortcut = shortcut;
     }
     rows
 }
@@ -219,12 +220,8 @@ pub async fn choose(
         menu.fuzzy = true;
         let Some(at) = selection
             .select(
-                "Commands",
-                &[if selection.native() {
-                    "Search T3 and Rex"
-                } else {
-                    "Search T3 commands"
-                }],
+                "T3 Commands",
+                &["Search T3 commands"],
                 &mut menu,
                 "Open",
                 |_| (&key, run),
@@ -394,7 +391,7 @@ mod tests {
             assert_eq!(menu.items[hits[0]].id, id);
         }
         for query in [
-            "settle", "archive", "visual", "delegate", "approve", "delete",
+            "settle", "archive", "visual", "delegate", "approve", "delete", "rex", "shift",
         ] {
             menu.filter = query.into();
             assert!(menu.shown().is_empty(), "{query}");
