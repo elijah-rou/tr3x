@@ -213,16 +213,32 @@ pub fn now_ms() -> i64 {
 
 /// Trades a one-time pairing `code` at `origin` for a bearer token.
 pub async fn exchange(origin: &str, code: &str, label: &str) -> Result<Credential> {
+    exchange_for(origin, code, label, SCOPES).await
+}
+
+async fn exchange_for(
+    origin: &str,
+    code: &str,
+    label: &str,
+    scopes: &[&str],
+) -> Result<Credential> {
     let origin = normalize_origin(origin);
     let body = [
         ("grant_type", GRANT_TYPE),
         ("subject_token", code.trim()),
         ("subject_token_type", SUBJECT_TOKEN_TYPE),
         ("requested_token_type", ACCESS_TOKEN_TYPE),
-        ("scope", &SCOPES.join(" ")),
+        ("scope", &scopes.join(" ")),
         ("client_label", label),
         ("client_device_type", "desktop"),
-        ("client_os", "macOS"),
+        (
+            "client_os",
+            if cfg!(target_os = "linux") {
+                "Linux"
+            } else {
+                "macOS"
+            },
+        ),
     ]
     .iter()
     .map(|(k, v)| format!("{k}={}", form_encode(v)))
@@ -439,14 +455,14 @@ fn parse_ps_command(line: &str) -> Option<T3Command> {
 }
 
 /// The flags of `t3 auth pairing create` for a code tr3x trades at once.
-fn pairing_args(label: &str) -> Vec<String> {
+fn pairing_args(label: &str, scopes: &[&str]) -> Vec<String> {
     let mut args: Vec<String> = ["auth", "pairing", "create", "--json", "--ttl", "5m"]
         .iter()
         .map(|s| s.to_string())
         .collect();
     args.push("--label".into());
     args.push(label.into());
-    for scope in SCOPES {
+    for scope in scopes {
         args.push("--scope".into());
         args.push(scope.to_string());
     }
@@ -470,7 +486,16 @@ fn read_pairing(text: &str) -> Result<String> {
 
 /// A pairing code from this machine's own T3.
 pub async fn local_code(local: &Local, label: &str) -> Result<String> {
-    read_pairing(&Cli::Local(local).run(&pairing_args(label)).await?)
+    read_pairing(&Cli::Local(local).run(&pairing_args(label, SCOPES)).await?)
+}
+
+pub const SETTINGS_WRITE: &str = "settings:write";
+
+pub async fn pair_settings(local: &Local, label: &str) -> Result<Credential> {
+    let scopes = &[SETTINGS_WRITE];
+    let args = pairing_args(label, scopes);
+    let code = read_pairing(&Cli::Local(local).run(&args).await?)?;
+    exchange_for(&local.origin_or_default(), &code, label, scopes).await
 }
 
 /// What pairing over SSH learns about the machine.
@@ -534,7 +559,7 @@ fn pairing_script(label: &str) -> String {
 printf 'HOST %s\n' "$(hostname 2>/dev/null)"
 printf 'RUNTIME %s\n' "$(tr -d '\n' < "$H/userdata/server-runtime.json" 2>/dev/null)"
 printf 'PAIRING %s\n' "$(t3run {} | tr -d '\n')""#,
-        shell_words(&pairing_args(label))
+        shell_words(&pairing_args(label, SCOPES))
     ))
 }
 
@@ -808,12 +833,15 @@ fn session_of(list: &str, label: &str, credential: &Credential) -> Option<String
 /// Revokes the session `credential` belongs to, through the machine's own CLI. Returns
 /// whether it found one.
 pub async fn revoke(cli: Cli<'_>, credential: &Credential) -> Result<bool> {
-    let label = client_label();
+    revoke_named(cli, &client_label(), credential).await
+}
+
+pub async fn revoke_named(cli: Cli<'_>, label: &str, credential: &Credential) -> Result<bool> {
     let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     let list = cli
         .run(&args(&["auth", "session", "list", "--json"]))
         .await?;
-    let Some(id) = session_of(&list, &label, credential) else {
+    let Some(id) = session_of(&list, label, credential) else {
         return Ok(false);
     };
     cli.run(&args(&["auth", "session", "revoke", &id])).await?;

@@ -21,6 +21,7 @@ pub struct Item {
     /// A dim note after the label, such as a branch's remote.
     pub detail: String,
     pub icon: Option<Icon>,
+    pub rex_icon: Option<&'static str>,
     /// Items with a section print under its heading, in the order they come.
     pub section: Option<String>,
 }
@@ -32,6 +33,7 @@ impl Item {
             label: label.into(),
             detail: String::new(),
             icon: None,
+            rex_icon: None,
             section: None,
         }
     }
@@ -55,6 +57,7 @@ pub struct Menu {
     pub fuzzy: bool,
     /// Details sit at the right edge, in a column of their own.
     pub details_right: bool,
+    pub detail_column: usize,
     /// The filter is drawn elsewhere, such as in an input above the menu.
     pub hide_filter: bool,
     /// Screen rows of the items drawn last, for clicks: (row, index into items).
@@ -86,6 +89,9 @@ impl Menu {
             .split_whitespace()
             .map(str::to_string)
             .collect();
+        if words.is_empty() {
+            return (0..self.items.len()).collect();
+        }
         (0..self.items.len())
             .filter(|&i| {
                 let item = &self.items[i];
@@ -137,6 +143,10 @@ impl Menu {
             _ => {}
         }
         MenuKey::Moved
+    }
+
+    pub fn set_clicks(&mut self, rows: Vec<(u16, usize)>) {
+        self.rows = rows;
     }
 
     /// The item drawn on screen row `row`, from the last draw.
@@ -221,7 +231,15 @@ impl Menu {
                     - unicode_width::UnicodeWidthStr::width(detail.as_str()).min(detail_room);
                 format!("{}{DIM}{detail}{RESET}", " ".repeat(gap))
             } else {
-                format!("  {DIM}{}{RESET}", fit(&item.detail, detail_room))
+                let pad = self
+                    .detail_column
+                    .min(room / 2)
+                    .saturating_sub(unicode_width::UnicodeWidthStr::width(label.as_str()));
+                format!(
+                    "  {}{DIM}{}{RESET}",
+                    " ".repeat(pad),
+                    fit(&item.detail, detail_room.saturating_sub(pad))
+                )
             };
             let label = if on {
                 format!("{INVERSE}{BOLD} {label} {RESET}")
@@ -389,7 +407,7 @@ pub fn buttons(
 }
 
 /// The model, effort and access a thread or a new thread goes out with.
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Default, Hash)]
 pub struct Settings {
     pub instance: String,
     pub model: String,

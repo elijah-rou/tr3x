@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Press **Ctrl+G** in Reply to search T3 commands and available Rex actions. **Ctrl+D** in an empty Reply opens thread controls, including Settle and Settings.
+- Copy messages, fenced blocks and commands from the original text. **Expand preview…** searches the full text. Inspect shows tool output and saved turn diffs.
+- Follow threads in one terminal dashboard grouped by status and project. Open hands web links to Rex. The embedded terminal-browser integration and its installer have been removed.
+- Run **T3 Code · Preview** alongside a regular installation with `tr3x install --preview`. Local display preferences are separate. T3 preferences are shared on the selected machine and require write access to change.
+
 ## 0.3.1
 
 - **Native session restoration (OSC 7577) and live theme switching (OSC 11).** Conversation panes now report signed OSC 7577 resume commands so Rex restores live T3 threads directly across server restarts instead of dropping to a bare shell. Reply also watches Rex 1.1.0+'s asynchronous OSC 11 background replies and redraws immediately when switching light/dark themes.

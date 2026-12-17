@@ -10,7 +10,9 @@ use anyhow::Result;
 use crossterm::event::{Event, EventStream, KeyCode, KeyEventKind, MouseButton, MouseEventKind};
 use futures_util::StreamExt;
 use serde_json::json;
+use t3client::env::Env;
 use t3client::models;
+use t3client::projection::ThreadState;
 
 use crate::chat::{RED, RESET, fit};
 use crate::draft::{self, Draft};
@@ -20,7 +22,7 @@ use crate::rex::{Rex, lua_str};
 use crate::t3;
 use crate::term::out;
 
-#[derive(Clone, Copy, PartialEq, Debug, clap::ValueEnum)]
+#[derive(Clone, Copy, PartialEq, Debug, Hash, clap::ValueEnum)]
 pub enum Field {
     Model,
     Effort,
@@ -55,6 +57,36 @@ return {{}}"#,
 /// applies at once.
 fn holds(field: Field, working: bool) -> bool {
     working && field != Field::Access
+}
+
+pub(crate) async fn apply(
+    client: &Env,
+    state: &ThreadState,
+    config: &serde_json::Value,
+    key: &str,
+    field: Field,
+    next: &Settings,
+) -> Result<bool> {
+    if holds(field, state.active_run().is_some()) {
+        draft::save(key, &Draft::of(next))?;
+        return Ok(true);
+    }
+    let plan = models::plan(config, state.thread(), &change(field, next))?;
+    client.apply_settings(state, &plan).await?;
+    if field != Field::Access {
+        draft::clear(key);
+    }
+    Ok(false)
+}
+
+fn change(field: Field, next: &Settings) -> models::Choice {
+    if field == Field::Access {
+        return models::Choice {
+            runtime_mode: Some(next.mode.clone()),
+            ..Default::default()
+        };
+    }
+    next.choice()
 }
 
 pub async fn run(thread: String, first: Field) -> Result<()> {
@@ -175,19 +207,8 @@ pub async fn run(thread: String, first: Field) -> Result<()> {
             let Some(id) = chosen else { continue };
             let mut next = settings.clone();
             next.choose(field, &config, id);
-            let held = holds(field, state.active_run().is_some());
-            let applied = match held {
-                true => draft::save(&key, &Draft::of(&next)).map(|_| None),
-                false => match models::plan(&config, state.thread(), &next.choice()) {
-                    Ok(plan) => client.apply_settings(&state, &plan).await,
-                    Err(e) => Err(e),
-                },
-            };
-            match applied {
+            match apply(&client, &state, &config, &key, field, &next).await {
                 Ok(_) => {
-                    if !held {
-                        draft::clear(&key);
-                    }
                     settings = next;
                     // After a model, its efforts; after anything else, done.
                     if field == Field::Model && fields(&settings).contains(&Field::Effort) {
@@ -211,6 +232,19 @@ pub async fn run(thread: String, first: Field) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn changing_access_preserves_a_pending_model_and_effort() {
+        let pending = Settings {
+            instance: "a".into(),
+            model: "queued".into(),
+            effort: Some("high".into()),
+            mode: "approval-required".into(),
+        };
+        let choice = change(Field::Access, &pending);
+        assert_eq!(choice.runtime_mode.as_deref(), Some("approval-required"));
+        assert!(choice.model.is_none() && choice.effort.is_none());
+    }
 
     #[test]
     fn a_working_thread_holds_its_model_and_effort_but_not_access() {

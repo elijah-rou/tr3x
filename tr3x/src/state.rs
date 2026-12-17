@@ -64,7 +64,20 @@ pub struct State {
     pub parents: BTreeMap<String, String>,
 }
 
+pub fn preview() -> bool {
+    std::env::var_os("TR3X_PREVIEW").is_some_and(|value| value == "1")
+}
+
 pub fn dir() -> PathBuf {
+    let dir = connections();
+    if preview() {
+        dir.with_added_extension("preview")
+    } else {
+        dir
+    }
+}
+
+pub fn connections() -> PathBuf {
     if let Some(dir) = std::env::var_os("TR3X_STATE_DIR") {
         return PathBuf::from(dir);
     }

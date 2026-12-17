@@ -53,6 +53,9 @@ pub enum Mode {
 }
 
 pub fn mode() -> Mode {
+    if crate::state::preview() {
+        return Mode::Off;
+    }
     match crate::width::settings()
         .and_then(|s| s.get("updates").and_then(Value::as_str).map(str::to_string))
         .as_deref()
@@ -63,8 +66,15 @@ pub fn mode() -> Mode {
     }
 }
 
+pub const PREVIEW_UPDATE: &str =
+    "Preview is updated manually. Run the new build’s tr3x install --preview on the Rex host.";
+
 /// What `tr3x updates` takes: `auto`, `notify` or `off`, or nothing to say which it is.
 pub fn apply_mode(arg: &str) -> Result<String> {
+    if crate::state::preview() {
+        anyhow::ensure!(arg.trim().is_empty(), "{PREVIEW_UPDATE}");
+        return Ok(PREVIEW_UPDATE.into());
+    }
     let name = |m: Mode| match m {
         Mode::Auto => "auto: tr3x installs its updates itself",
         Mode::Notify => "notify: Reply says when tr3x has an update",
@@ -780,41 +790,14 @@ async fn commit(env: &t3client::env::Env, token: &str, target: &str) -> Result<(
 
 /// `/update`: **Update tr3x, T3 and Rex…** in a floating window over the thread `block` is in.
 pub async fn open_layer(block: &str) -> Result<()> {
-    let rex = crate::rex::Rex::find();
-    let session = rex.session_of(block).await?;
-    let view = rex.inspect(&session).await?;
-    let window = view["windows"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|w| {
-            w["layers"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .flat_map(|l| l["blocks"].as_array().into_iter().flatten())
-                .any(|b| b["block_id"] == block)
-        })
-        .and_then(|w| w["window_id"].as_str())
-        .context("that block isn't in this session")?
-        .to_string();
-    let exe = crate::icons::real_exe().to_string_lossy().into_owned();
-    let data = json!({
-        "argv": crate::rex::pane_argv(&exe, &["update", "--wait"]),
-        "window": window,
-    });
-    let script = format!(
-        r#"local d = rex.json.decode({})
-local _, err = rex.session.new_layer{{ window_id = d.window, bounds = {{ 0.15, 0.2, 0.7, 0.5 }}, focus = true,
-  layout = {{ block = {{ flavor = "com.superlogical.terminal.shell", label = "Updates",
-    options = {{ shell = "none", login = false, command = d.argv }} }} }} }}
-rex.session.disown_block{{}}
-if err then error(err, 0) end
-return {{}}"#,
-        crate::rex::lua_str(&data.to_string())
-    );
-    rex.lua(&session, &script).await?;
-    rex.show_on_phones(&session).await
+    crate::rex::Rex::find()
+        .layer(
+            block,
+            "Updates",
+            [0.15, 0.2, 0.7, 0.5],
+            &["update", "--wait"],
+        )
+        .await
 }
 
 /// Enter answers yes, Esc or q no.

@@ -12,7 +12,7 @@ use t3client::inbox::Capabilities;
 
 /// Every machine tr3x knows, from its state directory. Reads files only.
 pub fn hub() -> Hub {
-    Hub::load(crate::state::dir())
+    Hub::load(crate::state::connections())
 }
 
 /// This Mac's T3, connected. The first connection pairs tr3x with it through T3's own CLI.

@@ -1,7 +1,7 @@
 //! `scripts/dev-restart` against a fixture of fake commands: nothing real is built, killed or
 //! started, and nothing near an installed setup is touched.
 
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -39,6 +39,14 @@ impl Fixture {
                 calls = calls.display()
             ),
         );
+        for tool in ["dirname", "mkdir", "rm", "nohup", "sleep", "cat", "python3"] {
+            let binary = ["/usr/bin", "/bin"]
+                .map(|root| Path::new(root).join(tool))
+                .into_iter()
+                .find(|path| path.is_file())
+                .unwrap_or_else(|| panic!("missing {tool}"));
+            symlink(binary, dir.join("bin").join(tool)).unwrap();
+        }
         script(
             &dir.join("bin/pkill"),
             &format!("echo \"pkill $*\" >> '{}'", calls.display()),
@@ -68,13 +76,10 @@ impl Fixture {
     /// environment, so a Rex installed on the machine running the tests is never found.
     fn command(&self) -> Command {
         let dir = self.root.path();
-        let mut command = Command::new("sh");
+        let mut command = Command::new("/bin/sh");
         command
             .arg(dir.join("checkout/scripts/dev-restart"))
-            .env(
-                "PATH",
-                format!("{}:/usr/bin:/bin", dir.join("bin").display()),
-            )
+            .env("PATH", dir.join("bin"))
             .env("TR3X_STATE_DIR", dir.join("state"))
             .env("TR3X_REX_APP", dir.join("no-rex-app"))
             .env_remove("TR3X_REX")

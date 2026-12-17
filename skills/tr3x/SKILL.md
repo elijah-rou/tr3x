@@ -10,6 +10,11 @@ sidebar order, for every machine Rex is paired with. T3 runs the agents and hold
 thread's state. tr3x only follows it and sends T3 what the user does, so a fix is almost never
 "edit tr3x's state"; it's "make T3 or Rex right, and let sync catch up".
 
+In Reply, Ctrl+G searches commands. Type `t3 settings`, `t3 copy`, `t3 inspect`
+or `t3 agents` and press Enter. Ctrl+D opens controls in an empty Reply.
+With both installations on one Rex host, use the target session’s Reply.
+The global shortcuts still belong to the regular installation.
+
 ## Start with doctor
 
 ```sh
@@ -107,14 +112,12 @@ Thread actions take `--thread <env/thread>` or a thread id on this Mac. Inside a
    palette, or `tr3x unsettle --thread …` / `tr3x wake --thread …`, brings it back.
 4. A thread on another machine: `tr3x envs`. Not paired means `tr3x pair <machine>`.
 
-## When the browser pane won't open
+## Opening links and files
 
-Web links and HTML previews use terminal-browser (`TR3X_BROWSER=leaf` on macOS sends them to
-Leaf instead). With Leaf (`curl -fsSL https://leaf.dipxsy.app | sh`), the same pane also shows
-documents, diffs (`/diff`), pull requests and simulators (`/sim`, after `leaf sim install`).
-`tr3x doctor` says what's installed; Enter in the pane installs terminal-browser, or
-`curl -fsSL https://terminal-browser.sh/install | bash` (`brew install terminal-browser`
-on a Mac).
+`/browse` and **Open…** send links and HTML files to the device that owns the
+Rex pane. Focus the pane on the intended device first. Leaf can also show
+documents, diffs (`/diff`), pull requests and simulators (`/sim`).
+On a Mac host, `TR3X_BROWSER=leaf` sends web pages to Leaf.
 
 ## Writing for a thread someone reads in tr3x
 
@@ -125,6 +128,6 @@ If you're the agent in a T3 thread, the user may be reading you in Rex, on a Mac
 - Pictures you attach show inline. An HTML preview shows as a snapshot of the page, so make it
   read at a glance: one chart or one layout, not a scrolling document.
 - Questions and approvals get buttons. Short option labels fit a phone.
-- Links and HTML previews you post are what ⌃⌘B and `/browse` list, newest first, to open in a
-  live browser beside the thread. Put the address you want them to try in your last reply, as a
+- Links and HTML previews you post are what ⌃⌘B and `/browse` list, newest first, to open on
+  the device reading the thread. Put the address you want them to try in your last reply, as a
   full URL (`http://localhost:5173`).
