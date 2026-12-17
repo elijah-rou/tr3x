@@ -148,7 +148,7 @@ async function palette(chat, layers) {
   function connect(name) {
     const socket = new WebSocket("ws+unix://" + home + "/rex.sock:/api/control", "rex.control.v1");
     socket.onopen = () => socket.send(JSON.stringify({
-      type: "hello", api_revision: 44, client: { kind: "app", name },
+      type: "hello", api_revision: 44, client: { kind: "app", platform: "macos", name },
     }));
     socket.onmessage = ({ data }) => {
       const { type, payload, id, error } = JSON.parse(data);
@@ -177,7 +177,9 @@ async function palette(chat, layers) {
     const item = prompt.items.find(row => row.title === label);
     assert(item, "Missing " + label + " in " + prompt.title);
     const result = choose ? { ids: [item.id] } : { cancelled: true };
+    const answeredAt = performance.now();
     await response(request("client.reply", { call_id, result }));
+    return answeredAt;
   }
   async function dismissCopyLayer() {
     const layer = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing copy layer");
@@ -223,11 +225,13 @@ async function palette(chat, layers) {
     assert.equal(layers().length, 1);
     assert.deepEqual(ranges, []);
     run("send", "--submit", "-b", block_id, "/inspect");
-    await pick("Turn diff");
+    const answeredAt = await pick("Turn diff");
     const selected = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing selected patch");
     const patch = { session: session_id, block: selected.block_id };
-    await response(request("session.focus_block", { session_id, block_id }));
     await response(request("session.own_block", { session_id, block_ids: [patch.block], mode: "take" }));
+    const macRestoresReplyAt = answeredAt + 230;
+    await Bun.sleep(Math.max(0, macRestoresReplyAt - performance.now()));
+    await response(request("session.focus_block", { session_id, block_id }));
     await shows(patch, "+n.min(64)");
     await until(() => inspectWindow().focused_block_id === patch.block, () => "Picker left focus in Reply");
     await response(request("client.key", { session_id, key: { action: "press", key: "escape" } }));

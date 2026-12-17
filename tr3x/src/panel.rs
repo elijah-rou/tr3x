@@ -18,9 +18,12 @@ pub struct Selection {
     pub items: bool,
     #[arg(long)]
     choice: Option<String>,
+    #[arg(long, requires_all = ["choice", "block"])]
+    focus_after_picker: bool,
 }
 
 const MAX_PALETTE_BYTES: usize = 512 * 1024;
+const MAC_PICKER_DISMISSAL: std::time::Duration = std::time::Duration::from_millis(300);
 
 fn palette_prompt(
     title: &str,
@@ -138,16 +141,16 @@ pub async fn run(view: View, target: crate::Target, selection: &Selection) -> Re
     );
     let _scheme = (!selection.items && !matches!(view, View::Visual)).then(crate::scheme::listen);
     let current = async {
+        let dismissed = tokio::time::Instant::now() + MAC_PICKER_DISMISSAL;
         let (client, thread) = crate::t3::thread(&target.resolve().await?)?;
         let state = client.thread(&thread.thread, true).await?;
         anyhow::ensure!(
             state.thread_id() == thread.thread,
             "T3 returned a different thread"
         );
-        if selection.choice.is_some()
-            && matches!(view, View::Inspect | View::Controls)
-            && let Some(source) = target.block.as_deref()
-        {
+        if selection.focus_after_picker {
+            let source = target.block.as_deref().context("Missing picker source")?;
+            tokio::time::sleep_until(dismissed).await;
             crate::rex::Rex::find().focus_picker_layer(source).await?;
         }
         Ok::<_, anyhow::Error>((client, state))

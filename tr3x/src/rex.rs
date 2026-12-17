@@ -268,24 +268,14 @@ impl Rex {
         }
         let script = format!(
             r#"local source, panel = {}, {}
-local function front_panel()
-  local view = assert(rex.session.view{{}})
-  for _, w in ipairs(view.windows) do
-    if w.window_id == view.active_window_id then
-      local front = w.layers[#w.layers]
-      if front.kind == "floating" and front.state ~= "minimized" and front.blocks[1].block_id == panel then
-        return w.focused_block_id, front.blocks[1].owner
-      end
+local view = assert(rex.session.view{{}})
+for _, w in ipairs(view.windows) do
+  if w.window_id == view.active_window_id and w.focused_block_id == source then
+    local front = w.layers[#w.layers]
+    if front.kind == "floating" and front.state ~= "minimized" and front.blocks[1].block_id == panel then
+      assert(rex.session.focus_block{{ block_id = panel }})
     end
   end
-end
-local focus, owner = front_panel()
-if not owner and (focus == source or focus == panel) then
-  rex.wait("block_owner_changed", {{ block_id = panel }}, 0.5)
-  focus, owner = front_panel()
-end
-if focus == source and owner then
-  assert(rex.session.focus_block{{ block_id = panel }})
 end
 return {{}}"#,
             lua_str(source),

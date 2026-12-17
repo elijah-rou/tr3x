@@ -62,8 +62,8 @@ local function items(args)
 end
 
 -- A floating layer over the thread, running tr3x.
-local function layer(ctx, label, bounds, argv)
-  local _, err = rex.session.new_layer{ session_id = ctx.session_id, bounds = bounds, focus = true,
+local function layer(ctx, label, bounds, argv, defer_focus)
+  local _, err = rex.session.new_layer{ session_id = ctx.session_id, bounds = bounds, focus = not defer_focus,
     layout = { block = { flavor = "com.superlogical.terminal.shell", label = label,
       options = { shell = "none", login = false, command = pane(argv) } } } }
   rex.session.disown_block{ session_id = ctx.session_id }
@@ -106,10 +106,10 @@ local function only_app(ctx)
     end
   end
   if not app or app.connection_state ~= "connected" then return false end
-  if app.client_id == ctx.client_id then return true end
+  if app.client_id == ctx.client_id then return app end
   if caller == "cli" then
     for _, id in ipairs(app.session_ids or {}) do
-      if id == ctx.session_id then return true end
+      if id == ctx.session_id then return app end
     end
   end
   return false
@@ -123,7 +123,8 @@ local ACTION = { fork = true, model = true, pr = true, agents = true, visual = t
 local function pick_panel(ctx, view)
   if not only_app(ctx) then return false end
   local data = trim(tr3x(ctx, { "panel", view, "--items" }))
-  if data == "null" or not only_app(ctx) then return false end
+  local app = only_app(ctx)
+  if data == "null" or not app then return false end
   local prompt = rex.json.decode(data)
   local choice, why = rex.ui.pick(prompt)
   if choice == nil then return not unasked(why) end
@@ -146,7 +147,9 @@ local function pick_panel(ctx, view)
   end
   table.insert(args, "--block")
   table.insert(args, ctx.block_id)
-  layer(ctx, prompt.title, bounds, args)
+  local defer_focus = bounds == PANEL and app.info.platform == "macos"
+  if defer_focus then table.insert(args, "--focus-after-picker") end
+  layer(ctx, prompt.title, bounds, args, defer_focus)
   return true
 end
 
