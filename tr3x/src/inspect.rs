@@ -213,7 +213,7 @@ fn lines(text: &str, diff: bool, width: usize) -> Vec<String> {
     out
 }
 
-async fn read(title: &str, text: &str, diff: bool) -> Result<()> {
+pub async fn read(title: &str, text: &str, diff: bool) -> Result<()> {
     let _screen = Screen::enter()?;
     let _keys = crate::scheme::keys();
     let mut input = EventStream::new();

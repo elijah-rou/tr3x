@@ -11,7 +11,8 @@ Every key, command and setting. New to it? Start with [getting started](../READM
 | Reply | Type in Reply, Enter to send. One chip under it shows the model, effort and access, and beside it any provider usage limits at 20% remaining or less, yellow at 20% and red at 10%. A message to a running thread steers it or queues behind it, as T3's Follow-up behavior setting says; ⌘Enter does the other for one message, as in T3. Shift+Enter, Alt+Enter or Ctrl+J for a new line; Reply grows with the text, up to 8 lines or 35% of the window, and shrinks back once sent. Typing in the conversation moves you to Reply. A send that fails puts your text and pictures back; if you've started something new by then, they wait under a red **Unsent message** line and ⌃R brings them back ahead of it. With T3's prompt suggestions on (T3 0.1.12 or later), the empty input shows a dimmed guess at your next message after a finished turn; Tab takes it, Esc puts it away, typing hides it. |
 | Typing keys | As in Claude Code and Codex: Esc twice clears the input and its pictures, and ⌘Z brings the text back; Esc on an empty input stops a running thread; ↑ at the start brings back what you sent before, ↓ goes forward again and back to what you'd typed. As in any Mac text field: ↑ ↓ and ⌘← ⌘→ by the rows on screen, ⌥← ⌥→ by word, ⌥↑ ⌥↓ by paragraph, ⌘↑ ⌘↓ to the start and end; ⌘⌫ ⌥⌫ ⌘⌦ ⌥⌦ delete to the row's start, a word, to the row's end, the next word; ⌘Z ⌘⇧Z undo and redo; ⌃A ⌃E ⌃B ⌃F ⌃P ⌃N ⌃D ⌃H ⌃K ⌃Y ⌃T ⌃O, with ⌃U and ⌃W as in a shell. The same keys work in New Thread and Rename. |
 | Thread controls | Press Ctrl+D in an empty Reply, enter `/controls` or choose **Thread Controls…** in the palette. See the project, branch, model, context and current activity. Type to filter actions. Stop and Archive ask first. While work is running or a question is pending, the panel keeps Settle and Archive out of the way. Ctrl+D still deletes the next character in a draft. |
-| Agent dashboard | Type `/agents`, choose **Agent Dashboard…** from the palette or open it from Thread Controls. The live list groups threads from all paired machines by activity. Type a machine, project, model or title to filter. Enter shows details, including provider limits when available. Jump to a tab on this device, open T3 or inspect turns. For a completed subagent, use its parent’s tab. Settled, snoozed and archived work stays in Find Thread. |
+| Delegate a task | Enter `/delegate`, choose **Delegate Task…** or open it from Thread Controls. Pick a profile, destination and task. Review the prompt and access before choosing Start. Cancel is selected first. |
+| Agent dashboard | Type `/agents`, choose **Agent Dashboard…** from the palette or open it from Thread Controls. The live list groups threads from all paired machines by activity. Type a machine, project, model or title to filter. Enter shows details, including provider limits when available. Jump to a tab on this device, open T3 or inspect turns. For a completed subagent, use its parent’s tab. The list keeps recent results from settled children while their parent is open. Find Thread has older threads. |
 | Inspect turns | Enter `/inspect` or choose **Inspect Turns…**. Filter recent tools and ready checkpoints by turn, then click or press Enter. Scroll with the wheel, arrows or Page Up and Page Down. C copies the view and Esc returns to your selection. A turn diff compares saved T3 checkpoints, independent of the files on disk now. Only the current thread’s own history is shown. |
 | Copy | Press ⌃⌘Y, choose **Copy from Thread…** in the palette or enter `/copy`. Type to filter recent code, messages and commands. Click a row or press Enter to copy to the device using Rex. Esc cancels. Code keeps its indentation and line endings from the Markdown parser, including a final newline. Messages include Markdown. A single copy can be up to 1 MiB. |
 | Pictures | Paste a picture or screenshot (⌘V), or drop an image file, into Reply. It shows as a chip above the input and goes with the next message; click its ✕, or Backspace at the start of the input, to take it off. Pictures you send show in the conversation. From another device, it needs Rex 1853 or later, which copies the picture to the machine the pane runs on. |
@@ -34,7 +35,7 @@ Every key, command and setting. New to it? Start with [getting started](../READM
 | Project | **Open Project…** (⌃⌘O) picks a project on any machine, then its folder, one of its worktrees, or a new worktree, and opens New Thread's composer there. Needs a Rex app that can ask in its palette (API revision 17). |
 | Fresh session | `/clear` starts the next message in a new provider session, in the same thread. Esc on the empty input keeps the current one. `/clear message` sends that message fresh. |
 | Snooze | `/snooze 1h`, `/snooze 2h`, `/snooze tomorrow`, or **Snooze Thread…** in the palette, which offers a few and takes any time typed in. The way to put a thread away without settling it. |
-| Commands | `/agents` `/inspect` `/controls` `/copy` `/steer …` `/clear` `/settle` `/unsettle` `/snooze` `/wake` `/pin` `/unpin` `/rename` `/retitle` `/fork` `/archive` `/delete` `/stop` `/force-stop` `/model` `/effort` `/mode` `/open` `/browse` `/pr` `/width` `/details` `/status`. `/` lists these with the agent's own commands and skills; typing filters, Tab or Enter completes. `$` lists only the skills, and `@` the thread's files and folders, anywhere in a message. A command the thread's machine is too old for isn't listed. |
+| Commands | `/delegate` `/agents` `/inspect` `/controls` `/copy` `/steer …` `/clear` `/settle` `/unsettle` `/snooze` `/wake` `/pin` `/unpin` `/rename` `/retitle` `/fork` `/archive` `/delete` `/stop` `/force-stop` `/model` `/effort` `/mode` `/open` `/browse` `/pr` `/width` `/details` `/status`. `/` lists these with the agent's own commands and skills; typing filters, Tab or Enter completes. `$` lists only the skills, and `@` the thread's files and folders, anywhere in a message. A command the thread's machine is too old for isn't listed. |
 | Updates | tr3x checks once a day and installs its own updates; `tr3x updates notify` makes it ask first, `tr3x updates off` stops it checking. A tab picks up a new version once nothing's typed in it. When a machine's T3 is behind, Reply says `T3 update · /update`. `/update`, **Update tr3x, T3 and Rex…** in the palette, or `tr3x update` in a terminal lists what's out and installs it on Enter: the T3 Code app downloads its update and restarts to install it, asking first while threads run there (T3 picks them up again after); a machine running T3's background service updates and restarts by itself. A machine running a plain `t3 serve` is updated there. The Rex app on each Mac attached here updates last and relaunches; your tabs keep running (needs Remote Control on in Rex's settings there). `tr3x update --check` only lists. |
 | Keys | ⌃⌘N new thread · ⌃⌘O open a project · ⌃⌘A answer what's waiting · ⌃⌘I go to the thread that needs you · ⌃⌘[ from a subagent to the thread it works for · ⌃⌘] from a thread to its subagent · ⌃⌘T fit the panes to this device · ⌃⌘B open a link, document, diff or simulator beside the thread |
 | Palette | Everything else is in Rex's command palette (⌘⇧P) under **T3 Code**. To give an action a key, add a line like `rex.bind("ctrl+cmd+s", "t3_settle")` to `~/.config/rex/init.lua`. |
@@ -51,6 +52,41 @@ finished subagent's result is in its parent thread.
   answer stays, as `↳ title · for Parent`. The same goes for a subagent of a thread that's
   settled, snoozed or archived: its request would otherwise wait, unseen.
 - Closing a subagent that's only working hides it until it needs you or finishes.
+
+## Agent profiles
+
+`/delegate` offers Builder, Reviewer, Researcher, Designer and Tester. Type the task or
+paste multiple lines. Ctrl+J adds a line. Enter opens the review step. **Read full prompt…**
+shows exactly what T3 will receive. Esc cancels the review. A launch uses the selected
+machine's provider and may incur usage charges.
+
+- **Subagent** attaches to the running turn, shares the working files and reports back to
+  the parent. It is offered while the turn is running with no pending request. If that
+  changes before you start, the task is cancelled.
+- **Separate thread** starts in the same folder with its own conversation. It shares
+  uncommitted edits. Avoid simultaneous edits to the same files.
+- **New worktree** starts an independent thread at the displayed local base ref. Only
+  committed changes carry over. T3 prepares the checkout and may run project setup.
+  This choice needs a branch or a base ref from T3.
+
+Open `/agents` to follow the result. Each agent inherits the thread's model, access level
+and interaction mode. Profile instructions guide behavior. They do not restrict file
+access. Each launch starts with the displayed prompt, so include the context it needs.
+
+To add your own profiles, include `agentProfiles` in `~/.config/tr3x/settings.json` (or
+`$XDG_CONFIG_HOME/tr3x/settings.json` on the Rex server). Names must be unique. Leave out
+`model` and `effort` to inherit the thread's settings, or choose values offered by T3.
+
+```json
+{
+  "agentProfiles": [
+    {
+      "name": "Accessibility",
+      "instructions": "Test keyboard navigation and report the first broken step."
+    }
+  ]
+}
+```
 
 ## Tabs
 

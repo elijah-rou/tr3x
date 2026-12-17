@@ -63,21 +63,30 @@ fn on_machine(env: &str, machine: &str, shell: &ShellState, now: i64) -> Vec<Age
         let child = t["lineage"]["relationshipToParent"] == "subagent";
         let status =
             inbox::status_label(t, now).unwrap_or(if inbox::finished(t) { "Done" } else { "Idle" });
+        let parent_id = t["lineage"]["parentThreadId"].as_str().unwrap_or_default();
+        let owner = child
+            .then(|| inbox::find_thread(shell, parent_id))
+            .flatten();
+        let result = child
+            && matches!(status, "Done" | "Failed" | "Limited")
+            && owner.is_some_and(|p| {
+                p["archivedAt"].is_null()
+                    && p["settledOverride"] != "settled"
+                    && !inbox::effective_snoozed(p, now)
+            });
+        let settled = t["settledOverride"] == "settled" && !result;
         if !t["archivedAt"].is_null()
             || (!matches!(status, "Approval" | "Input")
-                && (t["settledOverride"] == "settled" || inbox::effective_snoozed(t, now)))
+                && (settled || inbox::effective_snoozed(t, now)))
         {
             continue;
         }
-        let parent = if child {
-            let parent_id = t["lineage"]["parentThreadId"].as_str().unwrap_or_default();
-            let label = inbox::find_thread(shell, parent_id)
+        let parent = child.then(|| {
+            let label = owner
                 .map(title)
                 .unwrap_or_else(|| "Parent unavailable".into());
-            Some((parent_id.to_owned(), label))
-        } else {
-            None
-        };
+            (parent_id.to_owned(), label)
+        });
         let project =
             inbox::project_title(Some(shell), t["projectId"].as_str().unwrap_or_default());
         let model = &t["modelSelection"];
@@ -214,7 +223,13 @@ async fn select(
             .iter()
             .filter(|a| matches!(a.status, "Working" | "Goal"))
             .count();
-        let summary = format!("{needs} need you · {active} working · {total} threads");
+        let waiting = if needs == 1 {
+            "1 needs you".into()
+        } else {
+            format!("{needs} need you")
+        };
+        let unit = if total == 1 { "thread" } else { "threads" };
+        let summary = format!("{waiting} · {active} working · {total} {unit}");
         let mut details = vec![summary.as_str()];
         if !missing.is_empty() {
             details.push(&missing);
@@ -341,7 +356,7 @@ mod tests {
     fn groups_unread_and_seen_completions_and_keeps_waiting_children() {
         let shell = ShellState::from_snapshot(&json!({"threads":[
             {"id":"a","status":"completed","latestRunId":"r","title":"Main"},
-            {"id":"b","status":"completed","latestRunId":"b","lineage":{"relationshipToParent":"subagent","parentThreadId":"a"}},
+            {"id":"b","status":"completed","latestRunId":"b","settledOverride":"settled","lineage":{"relationshipToParent":"subagent","parentThreadId":"a"}},
             {"id":"c","pendingRuntimeRequest":{"kind":"user_input"},"settledOverride":"settled","lineage":{"relationshipToParent":"subagent","parentThreadId":"a"}},
             {"id":"d","settledOverride":"settled"},
             {"id":"e","archivedAt":"yesterday"},

@@ -11,6 +11,7 @@ use crate::term::out;
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum)]
 pub enum View {
+    Delegate,
     Agents,
     Inspect,
     Controls,
@@ -20,6 +21,7 @@ pub enum View {
 impl View {
     pub async fn open(self, block: &str, thread: &str) -> Result<()> {
         let (title, name) = match self {
+            Self::Delegate => ("Delegate Task", "delegate"),
             Self::Agents => ("Agent Dashboard", "agents"),
             Self::Inspect => ("Inspect Turns", "inspect"),
             Self::Controls => ("Thread Controls", "controls"),
@@ -41,9 +43,17 @@ pub async fn run(view: View, target: crate::Target) -> Result<()> {
     let current = async {
         let (client, thread) = crate::t3::thread(&target.resolve().await?)?;
         let state = client.thread(&thread.thread, true).await?;
+        anyhow::ensure!(
+            state.thread_id() == thread.thread,
+            "T3 returned a different thread"
+        );
         Ok::<_, anyhow::Error>((client, state))
     };
     match view {
+        View::Delegate => {
+            let (client, state) = current.await?;
+            crate::delegate::choose(&client, &state).await
+        }
         View::Agents => crate::agents::choose().await,
         View::Inspect => {
             let (client, state) = current.await?;

@@ -174,7 +174,7 @@ async fn add(client: &Env, folder: &Path) -> Result<Value> {
 }
 
 /// The branch a worktree starts from, as the composer picks it: the default, else the current.
-async fn base(client: &Env, project: &Value) -> Option<String> {
+pub async fn base(client: &Env, project: &Value) -> Option<String> {
     let root = project["workspaceRoot"].as_str()?;
     let rpc = client.rpc().await.ok()?;
     let found = rpc
