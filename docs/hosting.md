@@ -50,8 +50,8 @@ Preview. The regular installation keeps its own update policy.
   **T3 Code** without installing anything locally. Adding a session leaves
   their current selection alone.
 - The actions have a **Preview ·** prefix in clients that list server actions.
-  No new global keys are registered. Use Ctrl+D in an empty Reply, `/copy`
-  or `/inspect` inside Preview. Existing key bindings still target the regular build.
+  No new global keys are registered. Use Ctrl+D in an empty Reply, `/settings`,
+  `/copy` or `/inspect` inside Preview. Existing key bindings still target the regular build.
 - The two sessions use the same T3 connections. Sending, renaming, settling
   and changing T3 settings affect the same underlying data. Opening a Preview
   tab leaves its read status alone. Closing a Preview tab hides it in Preview
@@ -62,11 +62,39 @@ Preview. The regular installation keeps its own update policy.
   `TR3X_STATE_DIR`, the pairing registry stays there and Preview appends
   `.preview` to that directory name for its own state.
 
-Run `~/.local/bin/tr3x-preview doctor` to check the session. Run
-`~/.local/bin/tr3x-preview uninstall` to remove the Preview module,
+Run `~/.local/bin/tr3x-preview doctor` to check the session.
+If you enabled a separate settings connection, revoke it before removing Preview.
+Run `~/.local/bin/tr3x-preview uninstall` to remove the Preview module,
 binary and sessions. This keeps its preferences and drafts, the regular
 TR3X installation and the T3 pairings. Both views can be used by anyone
 with access to your Rex account on this server.
+
+## Allow shared T3 settings
+
+`/settings` works with the existing pairing. On a standard TR3X connection,
+shared T3 preferences are read-only. To let users of this Rex account change
+the host's shared T3 preferences, run these commands **on the Rex host**.
+
+```sh
+~/.local/bin/tr3x-preview settings-access status
+~/.local/bin/tr3x-preview settings-access enable
+```
+
+This creates a separate T3 session with only `settings:write` for the
+local T3 environment. The host verifies the loopback server's identity
+before use. The credential is private to the host account in
+`settings-access.json` in Preview's state directory. The regular pairing
+and remote machines keep their existing permissions. Any client using this
+Rex account can confirm a shared change, which also appears in T3 Code.
+The menu shows a limited set of preferences. The T3 permission itself
+covers server settings generally.
+
+To remove this connection, run
+`~/.local/bin/tr3x-preview settings-access revoke` on the host.
+The command revokes only this installation's separate session. When it
+expires, shared settings return to read-only until you enable access again.
+For the regular build of this fork, substitute `tr3x` for `tr3x-preview`.
+If a pairing already grants writes, these commands leave that pairing alone.
 
 ## Other machines that run T3
 

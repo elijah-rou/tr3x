@@ -63,6 +63,12 @@ fn actions(thread: &Value, busy: bool, caps: Capabilities) -> Vec<Item> {
         "Change model…",
         "Model, effort and access",
     );
+    add(
+        "Workspace",
+        "settings",
+        "Settings…",
+        "Thread, T3 Code, TR3X and connections",
+    );
     add("Workspace", "agents", "Agent dashboard…", "Across machines");
     add(
         "Workspace",
@@ -233,6 +239,9 @@ pub async fn choose(client: &Env, state: &ThreadState, selection: &panel::Select
         }
         "pr" => return crate::pr::open(&key, &block()?, false).await,
         "visual" => return panel::View::Visual.open(&block()?, &key).await,
+        "settings" => {
+            return crate::settings::choose(client, state, &panel::Selection::default()).await;
+        }
         "agents" => return crate::agents::choose().await,
         "inspect" => {
             return crate::inspect::choose(client, state, &panel::Selection::default()).await;

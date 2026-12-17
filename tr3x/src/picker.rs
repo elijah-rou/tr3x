@@ -398,7 +398,7 @@ pub fn buttons(
 }
 
 /// The model, effort and access a thread or a new thread goes out with.
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Default, Hash)]
 pub struct Settings {
     pub instance: String,
     pub model: String,

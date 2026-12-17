@@ -17,7 +17,7 @@ pub struct Selection {
     #[arg(long, conflicts_with = "choice")]
     pub items: bool,
     #[arg(long)]
-    choice: Option<String>,
+    pub(crate) choice: Option<String>,
     #[arg(long, requires_all = ["choice", "block"])]
     focus_after_picker: bool,
 }
@@ -25,7 +25,7 @@ pub struct Selection {
 const MAX_PALETTE_BYTES: usize = 512 * 1024;
 const MAC_PICKER_DISMISSAL: std::time::Duration = std::time::Duration::from_millis(300);
 
-fn palette_prompt(
+pub(crate) fn palette_prompt(
     title: &str,
     summary: &[&str],
     items: &[Item],
@@ -106,6 +106,7 @@ pub enum View {
     Agents,
     Inspect,
     Controls,
+    Settings,
     Copy,
 }
 
@@ -116,11 +117,14 @@ impl View {
             Self::Agents => ("Agent Dashboard", "agents"),
             Self::Inspect => ("Inspect Turns", "inspect"),
             Self::Controls => ("Thread Controls", "controls"),
+            Self::Settings => ("Settings", "settings"),
             Self::Copy => ("Copy from Thread", "copy"),
         };
         let rex = crate::rex::Rex::find();
-        if matches!(self, Self::Copy | Self::Controls | Self::Inspect)
-            && rex.reply_picker(block, thread, name).await?
+        if matches!(
+            self,
+            Self::Copy | Self::Controls | Self::Inspect | Self::Settings
+        ) && rex.reply_picker(block, thread, name).await?
         {
             return Ok(());
         }
@@ -136,7 +140,11 @@ impl View {
 
 pub async fn run(view: View, target: crate::Target, selection: &Selection) -> Result<()> {
     anyhow::ensure!(
-        !selection.native() || matches!(view, View::Inspect | View::Copy | View::Controls),
+        !selection.native()
+            || matches!(
+                view,
+                View::Inspect | View::Copy | View::Controls | View::Settings
+            ),
         "Use the live dashboard in a Rex panel"
     );
     let _scheme = (!selection.items && !matches!(view, View::Visual)).then(crate::scheme::listen);
@@ -161,6 +169,10 @@ pub async fn run(view: View, target: crate::Target, selection: &Selection) -> Re
         View::Inspect => {
             let (client, state) = current.await?;
             crate::inspect::choose(&client, &state, selection).await
+        }
+        View::Settings => {
+            let (client, state) = current.await?;
+            crate::settings::choose(&client, &state, selection).await
         }
         View::Controls => {
             let (client, state) = current.await?;

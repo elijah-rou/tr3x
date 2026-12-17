@@ -171,6 +171,25 @@ local function pick_panel(ctx, view)
   return true
 end
 
+ASK.t3_settings = function(ctx)
+  local app = only_app(ctx)
+  if not app then return false end
+  local args = { "panel", "settings", "--items" }
+  local function same_app()
+    local current = only_app(ctx)
+    return current and current.client_id == app.client_id
+  end
+  while same_app() do
+    local data = trim(tr3x(ctx, args))
+    if data == "null" or not same_app() then return false end
+    local choice, why = rex.ui.pick(rex.json.decode(data))
+    if choice == nil then return not unasked(why) end
+    if choice == "done" then return true end
+    args = { "panel", "settings", "--choice", choice }
+  end
+  return false
+end
+
 ASK.t3_copy = function(ctx) return pick_panel(ctx, "copy") end
 ASK.t3_inspect = function(ctx) return pick_panel(ctx, "inspect") end
 ASK.t3_controls = function(ctx) return pick_panel(ctx, "controls") end

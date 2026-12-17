@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const bundled = ["Rex", "Rex Beta"].map(name =>
@@ -37,7 +37,16 @@ const snapshot = {
     checkpoints: [{ threadId: thread.id, id: "check", runId: "r", status: "ready", appRunOrdinal: 1 }],
   },
 };
-const config = { providers: [{ instanceId: "codex", driver: "codex", status: "ready", models: [{ slug: "test" }] }] };
+const config = {
+  providers: [{ instanceId: "codex", driver: "codex", status: "ready", models: [{ slug: "test" }] }],
+  settings: {
+    promptSuggestionsEnabled: true, responseStreamingMode: "paragraph", defaultModelSelection: null,
+    sidebarAutoSettleAfterDays: 7, enableProviderUpdateChecks: true, privateField: "never-in-a-picker",
+  },
+};
+const changes = [];
+const exchange = [];
+let settingsTickets = 0;
 const commands = [];
 const ranges = [];
 const unexpected = [];
@@ -45,7 +54,7 @@ const unexpected = [];
 function fakeT3() {
   return Bun.serve({
     hostname: "127.0.0.1", port: 0,
-    fetch(req, server) {
+    async fetch(req, server) {
       if (server.upgrade(req)) return;
       const path = new URL(req.url).pathname;
       switch (path) {
@@ -54,7 +63,12 @@ function fakeT3() {
             environmentId: "studio", label: "Studio", orchestrationProtocolVersion: 2,
             capabilities: { threadSettlement: true, threadSnooze: true }, serverVersion: "0.1.17",
           });
-        case "/api/auth/websocket-ticket/rpc": return Response.json({ ticket: "fixture" });
+        case "/oauth/token":
+          exchange.push(Object.fromEntries(new URLSearchParams(await req.text())));
+          return Response.json({ token_type: "Bearer", scope: "settings:write", access_token: "settings-fixture", expires_in: 3600 });
+        case "/api/auth/websocket-ticket/rpc":
+          if (req.headers.get("authorization") === "Bearer settings-fixture") settingsTickets++;
+          return Response.json({ ticket: "fixture" });
         case "/api/orchestration/shell": return Response.json(shell);
         case "/api/orchestration/threads/coast/bounded": return Response.json(snapshot);
         default:
@@ -77,6 +91,11 @@ function fakeT3() {
           case "orchestration.subscribePromptSuggestion": return;
           case "server.refreshProviders":
           case "server.getConfig": return send(config);
+          case "server.getSettings": return send(config.settings);
+          case "server.updateSettings":
+            changes.push(payload);
+            Object.assign(config.settings, payload.patch);
+            return send(config.settings);
           case "subscribeServerConfig": return chunk({ type: "snapshot", version: 1, config });
           case "orchestration.getTurnDiff":
             ranges.push(payload);
@@ -175,12 +194,74 @@ async function palette(chat, layers, preview = false) {
   }
   async function pick(label, choose = true) {
     const { call_id, prompt } = await until(() => prompts.shift(), () => "Missing native picker for " + label);
+    assert(!JSON.stringify(prompt).includes("never-in-a-picker"));
     const item = prompt.items.find(row => row.title === label);
     assert(item, "Missing " + label + " in " + prompt.title);
     const result = choose ? { ids: [item.id] } : { cancelled: true };
     const answeredAt = performance.now();
     await response(request("client.reply", { call_id, result }));
     return answeredAt;
+  }
+  async function checkSettings() {
+    const name = preview ? "TR3X Preview" : "TR3X";
+    const path = home + "/config/" + (preview ? "tr3x-preview" : "tr3x") + "/settings.json";
+    const open = action("controls");
+    await pick("Settings…");
+    await pick("Thread");
+    await pick("Access", false);
+    await response(open);
+    run("send", "--submit", "-b", block_id, "/settings");
+    await pick("Connections");
+    await pick("Studio", false);
+    const display = action("settings");
+    await pick(name);
+    await pick("Chat width");
+    await pick("Wide");
+    await pick("Done");
+    await response(display);
+    assert.equal(JSON.parse(readFileSync(path)).chatWidth, "wide");
+    if (preview) {
+      const readOnly = action("settings");
+      await pick("T3 Code");
+      await pick("Prompt suggestions");
+      await pick("Shared settings require access", false);
+      await response(readOnly);
+      const manual = action("settings");
+      await pick(name);
+      await pick("Preview updates");
+      await pick("Update on the Rex host", false);
+      await response(manual);
+      return;
+    }
+    const startChange = async () => {
+      const id = action("settings");
+      await pick("T3 Code");
+      await pick("Prompt suggestions");
+      await pick("Off");
+      await until(() => prompts.length, () => "Missing confirmation");
+      assert.deepEqual(prompts[0].prompt.items.map(i => i.title), ["Cancel", "Apply to Studio"]);
+      assert.equal(prompts[0].prompt.items[1].subtitle, "On → Off");
+      return id;
+    };
+    const cancel = await startChange();
+    await pick("Cancel");
+    await pick("Prompt suggestions", false);
+    await response(cancel);
+    const stale = await startChange();
+    config.settings.promptSuggestionsEnabled = false;
+    await pick("Apply to Studio");
+    const rejected = await until(() => responses.get(stale), () => "No response to stale Settings");
+    assert.match(rejected.error?.message, /settings changed/i);
+    assert.deepEqual(changes, []);
+    config.settings.promptSuggestionsEnabled = true;
+    const apply = await startChange();
+    await pick("Apply to Studio");
+    await pick("Done");
+    await response(apply);
+    assert.deepEqual(changes, [{ patch: { promptSuggestionsEnabled: false } }]);
+    assert.equal(config.settings.privateField, "never-in-a-picker");
+    assert.equal(layers().length, 1);
+    console.log("Native Settings showed scopes, rejected stale values and sent only the confirmed T3 field");
   }
   async function dismissCopyLayer() {
     const layer = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing copy layer");
@@ -201,6 +282,7 @@ async function palette(chat, layers, preview = false) {
     assert.equal(layers().length, 1);
     assert.deepEqual(prompts, []);
     const before = commands.length;
+    await checkSettings();
     key(chat, "ctrl+d");
     await pick("Settle thread", false);
     for (const [command, label] of [["/copy", "rust · 3 lines"], ["/controls", "Copy…"], ["/inspect", "Turn diff"]]) {
@@ -281,6 +363,13 @@ async function palette(chat, layers, preview = false) {
       await dismissCopyLayer();
       run("send", "--submit", "-b", block_id, "/copy");
       await dismissCopyLayer();
+      await response(action("settings"));
+      const settings = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing private settings layer");
+      const local = { session: session_id, block: settings.block_id };
+      await shows(local, "Connections");
+      key(local, "esc");
+      await until(() => layers().length === 1, () => "Settings layer still open");
+      assert.deepEqual(prompts, []);
       console.log("Unattached and multiple apps kept the picker over the thread without broadcasting");
     } finally {
       other.close();
@@ -300,6 +389,18 @@ async function exercise() {
     return { session: chat.session, block: layer.block_id };
   }
   await palette(chat, layers);
+  const settings = await slash("/settings");
+  await shows(settings, "Connections");
+  key(settings, ..."tr3x", "enter");
+  await shows(settings, "Status line");
+  key(settings, ..."status", "enter");
+  await shows(settings, "Current");
+  key(settings, "enter");
+  await shows(settings, "Saved in TR3X");
+  key(settings, "enter");
+  await until(() => layers().length === 1, () => "Settings panel still open");
+  assert.deepEqual(JSON.parse(readFileSync(home + "/config/tr3x/settings.json")), { chatWidth: "wide", statusLine: "on" });
+  console.log("The Settings panel wrote local display preferences without changing T3");
   const picker = await slash("/copy");
   await shows(picker, "Code blocks");
   key(picker, "esc");
@@ -380,6 +481,9 @@ async function sideBySide() {
   for (const name of ["envs.json", "credentials.json"]) {
     copyFileSync(home + "/" + name, stable + "/" + name);
   }
+  const registry = JSON.parse(readFileSync(stable + "/credentials.json"));
+  registry.machines.studio.scopes = ["orchestration:read", "orchestration:operate"];
+  writeFileSync(stable + "/credentials.json", JSON.stringify(registry));
   shell.threads = [thread];
   shell.projects[0].workspaceRoot = home;
   async function cli(program, ...args) {
@@ -394,7 +498,7 @@ async function sideBySide() {
   const active = path => existsSync(path + "/state.json") && group(path)?.windows?.["studio/coast"];
   const init = await cli(binary, "lua");
   const ordinary = home + "/config/tr3x/settings.json";
-  mkdirSync(home + "/config/tr3x");
+  mkdirSync(home + "/config/tr3x", { recursive: true });
   const settings = '{"updates":"off","chatWidth":"wide"}';
   writeFileSync(ordinary, settings);
   writeFileSync(dir + "/tr3x.lua", init);
@@ -460,6 +564,10 @@ async function sideBySide() {
     await shows(chat, "Bounded retries");
     const layers = () => JSON.parse(run("block", "ls", "-s", testId, "--json")).blocks;
     await palette(chat, layers, true);
+    assert.equal(readFileSync(ordinary, "utf8"), settings);
+    assert.equal(JSON.parse(readFileSync(home + "/config/tr3x-preview/settings.json")).chatWidth, "wide");
+    assert(!existsSync(preview + "/settings-access.json"));
+    assert.match(await cli(exe, "settings-access"), /read only/);
     run("send", "--submit", "-b", chat.block, "/controls");
     const panel = await until(() => layers().find(b => b.block_id !== chat.block), () => "Missing Preview controls");
     await shows({block: panel.block_id}, "Settle thread");
@@ -489,6 +597,88 @@ async function sideBySide() {
   }
 }
 
+async function settingsAccess(server) {
+  const dir = home + "/host";
+  const preview = dir + ".preview";
+  const data = home + "/t3/userdata";
+  mkdirSync(dir);
+  mkdirSync(data, { recursive: true });
+  writeFileSync(data + "/environment-id", "studio");
+  writeFileSync(data + "/server-runtime.json", JSON.stringify({ version: 1, origin: server.url.origin }));
+  writeFileSync(dir + "/envs.json", JSON.stringify({
+    version: 1, home: "studio", machines: [{ id: "studio", label: "Studio", via: "local" }],
+  }));
+  const original = JSON.stringify({ version: 1, machines: { studio: {
+    token: "fixture", issuedAt: Date.now(), expiresAt: Date.now() + 864000000,
+    scopes: ["orchestration:read", "orchestration:operate"],
+  } } });
+  writeFileSync(dir + "/credentials.json", original, { mode: 0o600 });
+  const t3 = home + "/test-t3";
+  writeFileSync(t3, [
+    "#!/bin/sh", "set -eu",
+    'case "$1 $2 $3" in',
+    '  "auth pairing create") printf "%s\\n" "$@" >> "$HOME/scopes"; echo \x27{"credential":"demo-code"}\x27 ;;',
+    '  "auth session list") cat "$HOME/sessions" ;;',
+    '  "auth session revoke") printf "%s\\n" "$4" >> "$HOME/revoked" ;;',
+    '  *) exit 1 ;;', 'esac', "",
+  ].join("\n"), { mode: 0o700 });
+  async function command(...args) {
+    const proc = Bun.spawn([binary, "--preview", ...args], {
+      cwd: home, stdout: "pipe", stderr: "pipe", timeout: 12000,
+      env: { ...env, TR3X_STATE_DIR: dir, TR3X_T3_COMMAND: t3 },
+    });
+    const [code, out, err] = await Promise.all([proc.exited, proc.stdout.text(), proc.stderr.text()]);
+    assert(!out.includes("settings-fixture") && !err.includes("settings-fixture"));
+    assert.equal(code, 0, err);
+    return out;
+  }
+  const before = changes.length;
+  const file = preview + "/settings-access.json";
+  assert.match(await command("settings-access"), /read only/);
+  assert(!existsSync(file));
+  writeFileSync(data + "/environment-id", "other");
+  await assert.rejects(command("settings-access", "enable"), /only available/);
+  assert(!existsSync(home + "/scopes"));
+  writeFileSync(data + "/environment-id", "studio");
+  await command("settings-access", "enable");
+  await command("settings-access", "enable");
+  assert.equal(changes.length, before);
+  assert.deepEqual(readFileSync(home + "/scopes", "utf8").trim().split("\n").slice(8), ["--scope", "settings:write"]);
+  const grant = JSON.parse(readFileSync(file));
+  assert.deepEqual(grant.credential.scopes, ["settings:write"]);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  assert.equal(exchange.length, 1);
+  assert.equal(exchange[0].scope, "settings:write");
+  assert.equal(exchange[0].client_label, grant.label);
+  assert.equal(exchange[0].subject_token, "demo-code");
+  const panel = (...args) => command("panel", "settings", "--thread", "studio/coast", ...args).then(JSON.parse);
+  let page = await panel("--items");
+  for (const title of ["T3 Code", "Check for provider updates", "Off", "Apply to Studio"]) {
+    const item = page.items.find(row => row.title === title);
+    assert(item, "Missing " + title);
+    page = await panel("--choice", item.id);
+  }
+  assert.equal(page.title, "Saved on Studio");
+  assert.equal(settingsTickets, 1);
+  assert.deepEqual(changes.slice(before), [{ patch: { enableProviderUpdateChecks: false } }]);
+  const expiresAt = new Date(grant.credential.expiresAt).toISOString();
+  writeFileSync(home + "/sessions", JSON.stringify([
+    { sessionId: "original", client: { label: "Existing" }, expiresAt },
+    { sessionId: "settings", client: { label: grant.label }, expiresAt },
+  ]));
+  writeFileSync(file, JSON.stringify({ ...grant, label: "Existing" }));
+  await assert.rejects(command("settings-access", "revoke"), /Unexpected settings session label/);
+  assert(!existsSync(home + "/revoked"));
+  writeFileSync(file, JSON.stringify(grant));
+  await command("settings-access", "revoke");
+  assert.equal(readFileSync(home + "/revoked", "utf8"), "settings\n");
+  assert(!existsSync(file));
+  assert.match(await command("settings-access"), /read only/);
+  assert.equal(readFileSync(dir + "/credentials.json", "utf8"), original);
+  assert.deepEqual(unexpected, []);
+  console.log("A separate local grant wrote one T3 setting and revoked only its own session");
+}
+
 let t3, host;
 try {
   t3 = fakeT3();
@@ -496,7 +686,7 @@ try {
   save("envs.json", { version: 1, home: "studio", machines: [{ id: "studio", label: "Studio", via: "link", origins: [t3.url.origin] }] });
   save("credentials.json", { version: 1, machines: { studio: {
     token: "fixture", issuedAt: Date.now(), expiresAt: Date.now() + 86400000,
-    scopes: ["orchestration:read", "orchestration:operate"],
+    scopes: ["orchestration:read", "orchestration:operate", "settings:write"],
   } } });
   writeFileSync(home + "/terminal-browser", [
     "#!/bin/sh", "set -eu", 'test "$1" = open', 'cd "$(dirname "$2")"',
@@ -514,6 +704,7 @@ try {
   await until(() => existsSync(home + "/rex.sock"), () => "Rex server failed to start");
   await exercise();
   await sideBySide();
+  await settingsAccess(t3);
 } finally {
   if (host) {
     host.kill();

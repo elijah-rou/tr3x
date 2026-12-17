@@ -24,7 +24,7 @@ Set `TR3X_REX` if the CLI is outside PATH and the usual Mac app locations.
 bun scripts/verify-rex.mjs
 ```
 
-Expect twelve results and exit status zero. The check loads the build’s Lua actions
+Expect fifteen results and exit status zero. The check loads the build’s Lua actions
 with sync disabled on a disposable Rex server. A simulated Rex app connects over
 a private Unix socket. It exercises actions from Reply, the app and `rex do`,
 checks isolation between tr3x installations, copies a block and tries to settle
@@ -32,6 +32,11 @@ a thread that just started running. It also reproduces the Mac app returning
 focus to Reply 230 ms after a picker choice, then sends Esc through Rex to
 check that the saved diff gets the key. An app without the
 session and a second app check that the list stays in the thread.
+The exercise opens Settings from Reply and Controls, cancels a change,
+rejects an outdated confirmation and verifies the exact single-field patch.
+It checks local edits in the panel, read-only access in Preview and a
+disposable settings-only connection. A fake T3 CLI records which session
+is revoked. The original pairing must stay byte-for-byte identical.
 The check also covers Reply, clipboard bytes, cancelling Archive, the settlement
 target, checkpoint range, agent details and the files sent to a stand-in for
 terminal-browser. It switches between Retina and standard terminal sizes and
@@ -44,7 +49,11 @@ thread alone. It uses fictional T3 data on loopback and no provider.
 For a device check, use the [demo data](#screenshots-without-your-own-threads) below.
 To test the native pickers, load this build’s actions on the test Rex server
 with the same tr3x state directory as the demo. With one app connected, use
-Ctrl+D in an empty Reply and enter `/copy`, `/controls` and `/inspect` in turn.
+Ctrl+D in an empty Reply and enter `/copy`, `/controls`, `/settings` and `/inspect` in turn.
+In Settings check the machine name, scope and current values. On a disposable
+machine with write access, select a different T3 preference and verify that
+Cancel is first and the old and new values are visible. Cancel the change.
+Check Preview’s display preferences separately from the regular session.
 Check for Rex’s own picker and room to type the filter even on a long thread
 title. On Mac, Esc clears the filter and another Esc returns to Reply. Try the
 corresponding actions in ⌘⇧P if the app lists them. Choose a saved turn diff.

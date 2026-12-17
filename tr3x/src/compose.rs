@@ -1439,6 +1439,7 @@ impl Composer {
                 }
             }
             "controls" => self.panel(crate::panel::View::Controls),
+            "settings" => self.panel(crate::panel::View::Settings),
             "inspect" => self.panel(crate::panel::View::Inspect),
             "agents" => self.panel(crate::panel::View::Agents),
             "visual" => self.panel(crate::panel::View::Visual),

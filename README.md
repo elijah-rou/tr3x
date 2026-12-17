@@ -36,8 +36,9 @@ its own: every message, approval and setting goes to T3.
 
 ## Try the Rex controls
 
-Press Ctrl+D in an empty Reply to manage the thread. Enter `/copy` to copy
-a code block, message or command, or `/inspect` to open a saved diff. These
+Press Ctrl+D in an empty Reply to manage the thread. Choose **Settings…**
+or enter `/settings` for the [thread, T3 server and display settings](docs/usage.md#settings).
+Enter `/copy` to copy a code block, message or command, or `/inspect` to open a saved diff. These
 use Rex’s picker when one app is connected to the session and the server has
 this build’s actions. Otherwise they open over the conversation in a Rex panel.
 
@@ -60,6 +61,8 @@ Connected Rex clients can now choose **T3 Code** or **T3 Code · Preview**
 in the sidebar. Both show the same live T3 threads. Preview has separate
 display settings, drafts and actions. Your existing shortcuts stay with
 the regular install. Use Ctrl+D or the slash commands inside Preview.
+Shared T3 preferences start read-only on standard pairings. The host owner
+can [enable saving](docs/hosting.md#allow-shared-t3-settings) separately.
 
 See [Preview setup and removal](docs/hosting.md#run-preview-alongside-tr3x)
 for details. For a one-off developer session, use

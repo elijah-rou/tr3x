@@ -4,14 +4,14 @@ Every key, command and setting. New to it? Start with [getting started](../READM
 
 ## Keys and commands
 
-Start in Reply with `/copy`, `/controls` or `/inspect`. Ctrl+D in an empty
+Start in Reply with `/copy`, `/controls`, `/settings` or `/inspect`. Ctrl+D in an empty
 Reply also opens Thread Controls. With this build’s actions loaded on the Rex
 server and a single app attached to the session, these open [Rex’s picker](https://www.superlogical.com/rex/docs/customize/custom-ui).
 Type to filter and press Enter to choose. On Mac, Esc clears the filter.
 With the search field empty, Esc closes the picker.
 
 In apps that list server actions, ⌘⇧P also offers **Copy from Thread…**,
-**Thread Controls…** and **Inspect Turns…**. If a remote server’s actions
+**Thread Controls…**, **Settings…** and **Inspect Turns…**. If a remote server’s actions
 don’t appear in search, use the same commands in Reply.
 
 Rex sends picker prompts to every connected app. When tr3x sees another app,
@@ -28,6 +28,7 @@ picker only when the sole app is attached to the target session.
 | Typing keys | As in Claude Code and Codex: Esc twice clears the input and its pictures, and ⌘Z brings the text back; Esc on an empty input stops a running thread; ↑ at the start brings back what you sent before, ↓ goes forward again and back to what you'd typed. As in any Mac text field: ↑ ↓ and ⌘← ⌘→ by the rows on screen, ⌥← ⌥→ by word, ⌥↑ ⌥↓ by paragraph, ⌘↑ ⌘↓ to the start and end; ⌘⌫ ⌥⌫ ⌘⌦ ⌥⌦ delete to the row's start, a word, to the row's end, the next word; ⌘Z ⌘⇧Z undo and redo; ⌃A ⌃E ⌃B ⌃F ⌃P ⌃N ⌃D ⌃H ⌃K ⌃Y ⌃T ⌃O, with ⌃U and ⌃W as in a shell. The same keys work in New Thread and Rename. |
 | Copy | Press ⌃⌘Y, choose **Copy from Thread…** in the palette or enter `/copy`. Filter code blocks, messages, commands and the thread link. For text already on screen, use Rex’s selection or **Enter Copy Mode**. Click a row or press Enter to copy to the device using Rex. Esc cancels. Code keeps its indentation and line endings from the Markdown parser, including a final newline. Messages include Markdown. A single copy can be up to 1 MiB. |
 | Thread controls | Press Ctrl+D in an empty Reply, enter `/controls` or choose **Thread Controls…** in the palette. See the project, branch, model, context and current activity. Type to filter actions. Stop and Archive ask first. While work is running or a question is pending, the controls hide Settle and Archive. Ctrl+D still deletes the next character in a draft. |
+| Settings | Enter `/settings` or choose **Settings…** in Thread Controls. [Choose the scope](#settings) before changing a preference. |
 | Inspect turns | Enter `/inspect` or choose **Inspect Turns…**. Filter recent tools and ready checkpoints by turn, then click or press Enter. Scroll with the wheel, arrows or Page Up and Page Down. C copies the view. After a native selection, Esc returns to chat. In a floating panel, Esc returns to the list and a second Esc closes it. A turn diff compares saved T3 checkpoints, independent of the files on disk now. Only the current thread’s own history is shown. |
 | Agent dashboard | For pane status, open the **Activity** sidebar or choose **View Activity…** in Rex on Mac. For T3 details, type `/agents`, choose **Agent Dashboard…** from the palette or open it from Thread Controls. The live list groups threads from all paired machines by activity. Type a machine, project, model or title to filter. Enter shows details, including provider limits when available. Jump to a tab on this device, open T3 or inspect turns. For a completed subagent, use its parent’s tab. The list keeps recent results from settled children while their parent is open. Find Thread has older threads. |
 | Optional graphical views | Enter `/visual` or choose **Visual Dashboard…** to filter agent activity. Press V in a turn diff for a graphical patch. See [Graphical views](#graphical-views). |
@@ -46,12 +47,12 @@ picker only when the sole app is attached to the target session.
 | Open | With [Leaf](https://github.com/DeepanshuMishraa/leaf) installed, **Open…** (⌃⌘B) lists what the conversation touched last first: the links, HTML previews and documents (Markdown, PDF, Office, pictures) it mentions, the thread's changes (ranked by its last file edit), its pull request and a simulator. Documents, diffs, pull requests and simulators open in Leaf on the right of the window, while links and HTML previews stay in terminal-browser by default (`TR3X_BROWSER=leaf` on macOS sends web pages to Leaf too). One pane shows at a time; the last four Leaf panes keep running out of sight and come back as you left them, listed first. `/diff` and `/sim` go straight to those. |
 | Browser pane | **Open…** (⌃⌘B) lists the thread's links and HTML previews, newest first, or an address you type into it, and opens it in [terminal-browser](https://terminal-browser.com) on the right of the thread's window. `/browse` opens the newest; `/browse localhost:3000` opens that. A second link opens as a tab in the same browser. It runs on the machine Rex's server runs on, so `localhost` is that machine's, and every device on the session sees and drives the same page. HTML previews are listed for threads on this machine. Clicking a link still opens it on the device you click: Rex doesn't let tr3x catch clicks. Needs terminal-browser: without it, the pane offers to install it to `~/.local/bin` (Enter installs, `q` closes), then opens the link. |
 | Pull request | **Create Pull Request** in the palette, or `/pr create` in Reply: T3 commits, pushes and opens one with the title and body it writes, as its own Create PR does, on a new branch if the thread is on the default one. **Show Pull Request** or `/pr` opens the thread's. Either way it opens in a drawer floating over the right of the thread, full height when the window is wide enough, else over nearly all of it. [sup](https://github.com/superultrainc/sup) shows it there: description, conversation, review threads, checks and files; `m` merges, `A` approves, `M` comments, `q` steps back to sup's list of your pull requests and again closes the drawer. sup is optional: a drawer that opens without it shows `gh pr view`, and Enter installs sup into `~/.local/bin`, checked against its release, and shows the pull request in it. |
-| Settle | Close the tab. A thread that's working or waiting on you only hides until it changes. `/settle` asks T3 to settle it. If T3 refuses because it is running, **Settle Thread** in the palette can interrupt the run and retry. **Reopen Last Settled** in the palette undoes a tab closed by accident. |
+| Settle | In Preview, choose **Settle thread** or enter `/settle`. Closing a Preview tab hides it only in Preview. In the regular session, close the tab. A thread that's working or waiting on you only hides until it changes. `/settle` asks T3 to settle it. If T3 refuses because it is running, **Settle Thread** in the palette can interrupt the run and retry. **Reopen Last Settled** in the palette undoes a tab closed by accident. |
 | Find | **Find Thread…** in the palette lists every thread on every machine, Open, Snoozed, Settled and Archived, newest first. Typing filters. Enter brings one back to its tab, unsettling, waking or unarchiving it as needed. With a Rex app too old to ask there, it opens in a floating window instead, where ⌥Enter opens the thread in T3. |
 | Project | **Open Project…** (⌃⌘O) picks a project on any machine, then its folder, one of its worktrees, or a new worktree, and opens New Thread's composer there. Needs a Rex app that can ask in its palette (API revision 17). |
 | Fresh session | `/clear` starts the next message in a new provider session, in the same thread. Esc on the empty input keeps the current one. `/clear message` sends that message fresh. |
 | Snooze | `/snooze 1h`, `/snooze 2h`, `/snooze tomorrow`, or **Snooze Thread…** in the palette, which offers a few and takes any time typed in. The way to put a thread away without settling it. |
-| Commands | `/controls` `/copy` `/inspect` `/agents` `/visual` `/steer …` `/clear` `/settle` `/unsettle` `/snooze` `/wake` `/pin` `/unpin` `/rename` `/retitle` `/fork` `/archive` `/delete` `/stop` `/force-stop` `/model` `/effort` `/mode` `/open` `/browse` `/pr` `/width` `/details` `/status`. `/` lists these with the agent's own commands and skills; typing filters, Tab or Enter completes. `$` lists only the skills, and `@` the thread's files and folders, anywhere in a message. A command the thread's machine is too old for isn't listed. |
+| Commands | `/controls` `/settings` `/copy` `/inspect` `/agents` `/visual` `/steer …` `/clear` `/settle` `/unsettle` `/snooze` `/wake` `/pin` `/unpin` `/rename` `/retitle` `/fork` `/archive` `/delete` `/stop` `/force-stop` `/model` `/effort` `/mode` `/open` `/browse` `/pr` `/width` `/details` `/status`. `/` lists these with the agent's own commands and skills; typing filters, Tab or Enter completes. `$` lists only the skills, and `@` the thread's files and folders, anywhere in a message. A command the thread's machine is too old for isn't listed. |
 | Updates | tr3x checks once a day and installs its own updates; `tr3x updates notify` makes it ask first, `tr3x updates off` stops it checking. A tab picks up a new version once nothing's typed in it. When a machine's T3 is behind, Reply says `T3 update · /update`. `/update`, **Update tr3x, T3 and Rex…** in the palette, or `tr3x update` in a terminal lists what's out and installs it on Enter: the T3 Code app downloads its update and restarts to install it, asking first while threads run there (T3 picks them up again after); a machine running T3's background service updates and restarts by itself. A machine running a plain `t3 serve` is updated there. The Rex app on each Mac attached here updates last and relaunches; your tabs keep running (needs Remote Control on in Rex's settings there). `tr3x update --check` only lists. |
 | Keys | ⌃⌘N new thread · ⌃⌘O open a project · ⌃⌘A answer what's waiting · ⌃⌘I go to the thread that needs you · ⌃⌘[ from a subagent to the thread it works for · ⌃⌘] from a thread to its subagent · ⌃⌘T fit the panes to this device · ⌃⌘B open a link, document, diff or simulator beside the thread |
 | Palette | Everything else is in Rex's command palette (⌘⇧P) under **T3 Code**. To give an action a key, add a line like `rex.bind("ctrl+cmd+s", "t3_settle")` to `~/.config/rex/init.lua`. |
@@ -70,6 +71,31 @@ finished subagent's result is in its parent thread.
 - Closing a subagent that's only working hides it until it needs you or finishes.
 
 ![Thread controls in a floating Rex panel](assets/controls.png)
+
+## Settings
+
+Enter `/settings` in Reply or press Ctrl+D on an empty Reply and choose
+**Settings…**. The opening menu shows the current model, machine and access
+to shared preferences. Type to filter a list. Choose a value marked **Current**
+to go back without saving.
+
+| Choose | What it affects |
+| --- | --- |
+| **Thread** | Model, effort when supported, and access for this T3 thread. During a turn, access is locked and model or effort choices wait for the next message in this installation. |
+| **T3 Code** | Shared preferences on the named T3 server. You can review the default model for new threads, prompt suggestions, response display, auto-settle interval, worktree defaults, provider updates, wake behavior and background activity when supported. |
+| **TR3X** or **TR3X Preview** | Chat width, status line, finished turns, Reply layout, idle tabs and updates for this installation. Preview updates are manual. Parked threads remain accessible from Find Thread. |
+| **Connections** | The active machine and other machines known to this installation. Open a thread on another machine to use its settings. |
+
+A shared change shows the previous and proposed values. **Cancel** is selected
+first. Choose **Apply to** followed by the machine name to save. Background
+activity also controls automatic Git fetch and provider check intervals.
+If another client changes the setting while the menu is open, reopen the menu.
+Desktop-only preferences like the T3 app theme remain in that app.
+
+If **T3 Code** says **Read only**, the host owner can
+[authorize shared changes](hosting.md#allow-shared-t3-settings).
+Thread and display controls work independently. The bare `/settings` opens
+the menu. Commands with arguments still go to the provider.
 
 ## Graphical views
 
