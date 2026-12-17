@@ -117,14 +117,19 @@ impl View {
             Self::Controls => ("Thread Controls", "controls"),
             Self::Copy => ("Copy from Thread", "copy"),
         };
-        crate::rex::Rex::find()
-            .layer(
-                block,
-                title,
-                [0.08, 0.1, 0.84, 0.8],
-                &["panel", name, "--thread", thread],
-            )
-            .await
+        let rex = crate::rex::Rex::find();
+        if matches!(self, Self::Copy | Self::Controls | Self::Inspect)
+            && rex.reply_picker(block, thread, name).await?
+        {
+            return Ok(());
+        }
+        rex.layer(
+            block,
+            title,
+            [0.08, 0.1, 0.84, 0.8],
+            &["panel", name, "--thread", thread],
+        )
+        .await
     }
 }
 

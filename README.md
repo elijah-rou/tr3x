@@ -36,10 +36,13 @@ its own: every message, approval and setting goes to T3.
 
 ## Try the Rex controls
 
-Press ⌘⇧P in a thread and choose **Copy from Thread…**, **Thread Controls…** or
-**Inspect Turns…**. Type to filter in Rex’s own picker. Ctrl+D in an empty Reply
-opens the controls over the conversation. Use Rex’s **Activity** sidebar for
-status at a glance and `/agents` for details across machines.
+Press Ctrl+D in an empty Reply to manage the thread. Enter `/copy` to copy
+a code block, message or command, or `/inspect` to open a saved diff. These
+use Rex’s picker when one app is connected to the session and the server has
+this build’s actions. Otherwise they open over the conversation in a Rex panel.
+
+Use Rex’s **Activity** sidebar for status at a glance and `/agents` for details
+across machines.
 
 [These actions and panels](docs/usage.md#keys-and-commands) work without a browser.
 Only the optional graphical dashboard and patch viewer use terminal-browser.
@@ -47,7 +50,7 @@ Only the optional graphical dashboard and patch viewer use terminal-browser.
 The installer below fetches the upstream release. To try these changes,
 [build this checkout](CONTRIBUTING.md#build-and-test)
 and [run it alongside your installation](CONTRIBUTING.md#run-your-build-beside-an-installed-one).
-Use the slash commands in the development session. The installed palette still points
+The development session uses its own panels. The installed actions still point
 at the installed binary.
 
 ![Agent activity in a Rex panel](docs/assets/agents.png)
@@ -81,9 +84,9 @@ automatic updates. From a clone, `sh install.sh` builds with cargo instead.
 | See your threads | Open Rex. The **T3 Code** session has a tab per open thread. |
 | Start a thread | ⌘T in the session, or ⌃⌘N anywhere. The chips pick project, model and worktree. ⌃⌘O picks a project and worktree first. |
 | Reply | Type under the conversation, Enter. `/` lists commands and the agent's skills, `$` its skills, `@` files. |
-| Copy code or a message | ⌃⌘Y or `/copy`, then click a row or press Enter. |
-| Manage a thread | **Thread Controls…** in the palette, Ctrl+D in an empty Reply or `/controls`. |
-| Inspect a turn | **Inspect Turns…** or `/inspect` shows tool calls, results and saved changes. |
+| Copy code or a message | Enter `/copy` or press ⌃⌘Y, then click a row or press Enter. |
+| Manage a thread | Press Ctrl+D in an empty Reply or enter `/controls`. |
+| Inspect a turn | Enter `/inspect` to see tool calls, results and saved changes. |
 | Follow agents | Rex’s **Activity** sidebar shows pane status. `/agents` lists activity and requests across machines. |
 | Explore visually | `/visual` filters the dashboard. V in a turn diff opens the graphical patch. Both use terminal-browser. |
 | Answer an approval | Click **Approve**, **Always** or **Decline**, or type `a`, `s` or `d`. |

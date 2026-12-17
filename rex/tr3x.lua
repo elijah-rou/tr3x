@@ -177,13 +177,18 @@ end
 
 -- An action that asks something first: in the palette, else in a floating layer over the thread.
 local function layer_action(name, title, args, keywords)
+  local picker = args[1] == "panel" and ASK[name]
   rex.action{
     name = name,
     title = title,
     category = "T3 Code",
     keywords = keywords,
-    run = function(ctx)
+    args = picker and { tr3x_state = "string?" } or nil,
+    run = function(ctx, request)
       if not ctx.block_id then error(NO_THREAD, 0) end
+      if picker and request.tr3x_state then
+        return { handled = request.tr3x_state == ENV.TR3X_STATE_DIR and native() and picker(ctx) }
+      end
       if ASK[name] and native() and ASK[name](ctx) then return end
       local argv = {}
       for _, a in ipairs(args) do table.insert(argv, a) end

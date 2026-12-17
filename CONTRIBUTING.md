@@ -24,23 +24,26 @@ Set `TR3X_REX` if the CLI is outside PATH and the usual Mac app locations.
 bun scripts/verify-rex.mjs
 ```
 
-Expect eight results and exit status zero. The check loads the build’s Lua actions
+Expect nine results and exit status zero. The check loads the build’s Lua actions
 with sync disabled on a disposable Rex server. A simulated Rex app connects over
-a private Unix socket. It exercises actions from the app and `rex do`, cancels
-Inspect, copies a block and tries to settle a thread that just started running.
-A second app checks that the picker stays in the thread.
+a private Unix socket. It exercises actions from Reply, the app and `rex do`,
+checks isolation between tr3x installations, opens a saved diff, copies a block
+and tries to settle a thread that just started running. An app without the
+session and a second app check that the list stays in the thread.
 The check also covers Reply, clipboard bytes, cancelling Archive, the settlement
 target, checkpoint range, agent details and the files sent to a stand-in for
 terminal-browser. It switches between Retina and standard terminal sizes and
 checks cleanup. It uses fictional T3 data on loopback and no provider.
 
 For a device check, use the [demo data](#screenshots-without-your-own-threads) below.
-To test the native pickers, use a Rex server with this build’s actions loaded and
-a single app connected. In ⌘⇧P try **Copy from Thread…**, **Thread Controls…** and
-**Inspect Turns…**. Type to filter, press Esc and check that focus returns to Reply.
-Choose a saved turn diff from the palette and check that Esc closes it. From
-`/inspect`, Esc should return to the list first. With a second app connected, check
-that the copy list opens over the thread and the other app gets no prompt.
+To test the native pickers, load this build’s actions on the test Rex server
+with the same tr3x state directory as the demo. With one app connected, use
+Ctrl+D in an empty Reply and enter `/copy`, `/controls` and `/inspect` in turn.
+Check for Rex’s own picker, type to filter, press Esc and check that focus returns
+to Reply. Try the corresponding actions in ⌘⇧P if the app lists them. Choose a
+saved turn diff and check that Esc closes it. With a second app connected,
+check that the copy list opens over the thread and the other app gets no prompt.
+In the floating inspector Esc should return to the list first.
 
 In Rex, open `/copy` and paste the code into a disposable editor. Check that the active
 device gets the text. Use `/agents` to open a thread and confirm focus moves on that

@@ -85,6 +85,15 @@ impl Rex {
     }
 
     pub(crate) async fn run(&self, args: &[&str], stdin: Option<&str>) -> Result<String> {
+        self.run_with_timeout(args, stdin, 15).await
+    }
+
+    async fn run_with_timeout(
+        &self,
+        args: &[&str],
+        stdin: Option<&str>,
+        seconds: u64,
+    ) -> Result<String> {
         let bin = self.exe();
         let mut command = Command::new(&bin);
         command
@@ -101,7 +110,7 @@ impl Rex {
         let mut child = command
             .spawn()
             .with_context(|| format!("couldn't run {}", bin.display()))?;
-        let out = tokio::time::timeout(std::time::Duration::from_secs(15), async {
+        let out = tokio::time::timeout(std::time::Duration::from_secs(seconds), async {
             if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
                 pipe.write_all(text.as_bytes()).await?;
             }
@@ -110,7 +119,7 @@ impl Rex {
         .await
         .with_context(|| {
             format!(
-                "rex {} timed out after 15 seconds",
+                "rex {} timed out after {seconds} seconds",
                 args.first().unwrap_or(&"")
             )
         })??;
@@ -197,6 +206,57 @@ impl Rex {
     /// Runs a Lua script against `session` and returns what it returned.
     pub async fn lua(&self, session: &str, script: &str) -> Result<Value> {
         self.json(&["do", "-s", session, "-"], Some(script)).await
+    }
+
+    pub async fn reply_picker(&self, block: &str, thread: &str, view: &str) -> Result<bool> {
+        let Some(session) = session_here().await else {
+            return Ok(false);
+        };
+        if !crate::state::State::load().groups.values().any(|group| {
+            group.session_id.as_ref() == Some(&session) && group.windows.contains_key(thread)
+        }) {
+            return Ok(false);
+        }
+        let action = format!("t3_{view}");
+        let Ok(map) = self.json(&["keymap", "--json"], None).await else {
+            return Ok(false);
+        };
+        let supports_reply = map["actions"].as_array().is_some_and(|actions| {
+            actions.iter().any(|a| {
+                a["name"] == action && a["args"]["properties"]["tr3x_state"]["type"] == "string"
+            })
+        });
+        if !supports_reply {
+            return Ok(false);
+        }
+        let dir = crate::state::dir();
+        let Some(state) = dir.to_str() else {
+            return Ok(false);
+        };
+        let args = serde_json::json!({ "tr3x_state": state }).to_string();
+        let text = self
+            .run_with_timeout(
+                &[
+                    "do",
+                    "-s",
+                    &session,
+                    "-b",
+                    block,
+                    &action,
+                    "--args",
+                    &args,
+                    "--json",
+                    "--timeout",
+                    "25m",
+                ],
+                None,
+                25 * 60 + 5,
+            )
+            .await?;
+        let result: Value = serde_json::from_str(&text).context("Reading the Rex picker result")?;
+        result["handled"]
+            .as_bool()
+            .context("Rex didn't say whether it showed the picker")
     }
 
     pub async fn layer(

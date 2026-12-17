@@ -191,6 +191,20 @@ async function palette(chat, layers) {
     run("do", "-s", session_id, "-b", block_id, "t3_copy");
     await dismissCopyLayer();
     await response(request("session.attach", { session_id }));
+    const differentState = run("do", "-s", session_id, "-b", block_id, "t3_copy",
+      "--args", JSON.stringify({ tr3x_state: home + "/other" }), "--json");
+    assert.deepEqual(JSON.parse(differentState), { handled: false });
+    assert.equal(layers().length, 1);
+    assert.deepEqual(prompts, []);
+    key(chat, "ctrl+d");
+    await pick("Settle thread", false);
+    for (const [command, label] of [["/copy", "rust · 3 lines"], ["/controls", "Copy…"], ["/inspect", "Turn diff"]]) {
+      run("send", "--submit", "-b", block_id, command);
+      await pick(label, false);
+    }
+    assert.equal(layers().length, 1);
+    assert.equal(commands.length, 0);
+    console.log("Ctrl+D, /copy, /controls and /inspect opened Rex pickers directly from Reply");
     const fromTerminal = Bun.spawn([rex, "--autostart=false", "-S", socket,
       "do", "-s", session_id, "-b", block_id, "t3_controls"], {
       cwd: home, env, stdout: "ignore", stderr: "pipe",
@@ -207,6 +221,14 @@ async function palette(chat, layers) {
     await response(inspect);
     assert.equal(layers().length, 1);
     assert.deepEqual(ranges, []);
+    run("send", "--submit", "-b", block_id, "/inspect");
+    await pick("Turn diff");
+    const selected = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing selected patch");
+    const patch = { session: session_id, block: selected.block_id };
+    await shows(patch, "+n.min(64)");
+    key(patch, "esc");
+    await until(() => layers().length === 1, () => "Native inspection did not return to chat");
+    assert.deepEqual(ranges, [{ threadId: "coast", fromTurnCount: 0, toTurnCount: 1 }]);
     const copy = action("controls");
     await pick("Copy…");
     await pick("rust · 3 lines");
@@ -236,6 +258,8 @@ async function palette(chat, layers) {
     try {
       await until(() => connected.has(other), () => "Rex did not accept the second app");
       await response(action("copy"));
+      await dismissCopyLayer();
+      run("send", "--submit", "-b", block_id, "/copy");
       await dismissCopyLayer();
       console.log("Unattached and multiple apps kept the picker over the thread without broadcasting");
     } finally {
@@ -291,7 +315,10 @@ async function exercise() {
   await shows(inspect, "+n.min(64)");
   key(inspect, "c");
   await clipboard(inspect, diff);
-  assert.deepEqual(ranges, [{ threadId: "coast", fromTurnCount: 0, toTurnCount: 1 }]);
+  assert.deepEqual(ranges, [
+    { threadId: "coast", fromTurnCount: 0, toTurnCount: 1 },
+    { threadId: "coast", fromTurnCount: 0, toTurnCount: 1 },
+  ]);
   console.log("Inspector copied the saved patch for the selected turn");
 
   const agents = panel("agents");
