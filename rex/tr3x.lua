@@ -130,7 +130,8 @@ local function layer_action(name, title, args, keywords)
       for _, a in ipairs(args) do table.insert(argv, a) end
       table.insert(argv, "--block")
       table.insert(argv, ctx.block_id)
-      layer(ctx, title, { 0.2, 0.3, 0.6, 0.3 }, argv)
+      local bounds = args[1] == "panel" and { 0.08, 0.1, 0.84, 0.8 } or { 0.2, 0.3, 0.6, 0.3 }
+      layer(ctx, title, bounds, argv)
     end,
   }
 end
@@ -438,6 +439,7 @@ rex.action{
 -- Keys for what you reach for from anywhere (⌃⌘T is bound with Fit to This Device).
 -- Everything else is in the palette under T3 Code and in Reply's `/` commands; bind any of it
 -- yourself in init.lua.
+rex.bind("ctrl+cmd+y", "t3_copy")
 rex.bind("ctrl+cmd+i", "t3_inbox")
 rex.bind("ctrl+cmd+n", "t3_new")
 rex.bind("ctrl+cmd+o", "t3_project")

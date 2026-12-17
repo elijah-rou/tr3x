@@ -197,6 +197,49 @@ impl Rex {
         self.json(&["do", "-s", session, "-"], Some(script)).await
     }
 
+    pub async fn layer(
+        &self,
+        block: &str,
+        title: &str,
+        bounds: [f32; 4],
+        args: &[&str],
+    ) -> Result<()> {
+        let session = self.session_of(block).await?;
+        let view = self.inspect(&session).await?;
+        let window = view["windows"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|w| {
+                w["layers"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .flat_map(|l| l["blocks"].as_array().into_iter().flatten())
+                    .any(|b| b["block_id"] == block)
+            })
+            .and_then(|w| w["window_id"].as_str())
+            .context("that block isn't in this session")?
+            .to_string();
+        let exe = crate::icons::real_exe().to_string_lossy().into_owned();
+        let data = serde_json::json!({
+            "argv": pane_argv(&exe, args),
+            "window": window, "title": title, "bounds": bounds,
+        });
+        let script = format!(
+            r#"local d = rex.json.decode({})
+local _, err = rex.session.new_layer{{ window_id = d.window, bounds = d.bounds, focus = true,
+  layout = {{ block = {{ flavor = "com.superlogical.terminal.shell", label = d.title,
+    options = {{ shell = "none", login = false, command = d.argv }} }} }} }}
+rex.session.disown_block{{}}
+if err then error(err, 0) end
+return {{}}"#,
+            lua_str(&data.to_string())
+        );
+        self.lua(&session, &script).await?;
+        self.show_on_phones(&session).await
+    }
+
     /// Shows a layer just opened with `focus = true` on the phones looking at `session`. A Mac
     /// follows the session's focus; Rex's iPhone app shows each pane as a tab of its own and
     /// keeps the tab it's on, so a layer opened there would land in a tab nobody goes to.

@@ -1322,7 +1322,7 @@ impl Composer {
         if let Some(command) = trimmed.strip_prefix('/')
             // The `/` commands are actions.rs's. Anything else starting with `/`, such as a
             // path, is a message.
-            && crate::actions::is_slash(command.split_whitespace().next().unwrap_or(""))
+            && crate::actions::handles(command)
             && !self.slash.is_theirs(trimmed)
         {
             let command = command.to_string();
@@ -1397,6 +1397,15 @@ impl Composer {
         });
     }
 
+    fn panel(&mut self, view: crate::panel::View) {
+        let thread = self.thread_key();
+        self.spawn(async move {
+            let block = std::env::var("REX_BLOCK").context("Open this thread in Rex first")?;
+            view.open(&block, &thread).await?;
+            Ok(String::new())
+        });
+    }
+
     fn command(&mut self, line: &str) {
         let (name, arg) = line
             .split_once(' ')
@@ -1429,6 +1438,7 @@ impl Composer {
                     self.send(IfBusy::Queue);
                 }
             }
+            "copy" => self.panel(crate::panel::View::Copy),
             "settle" => self.spawn(lifecycle(Lifecycle::Settle, "Settled")),
             "unsettle" => self.spawn(lifecycle(Lifecycle::Unsettle, "Back in the inbox")),
             "wake" => self.spawn(lifecycle(Lifecycle::Wake, "Awake")),

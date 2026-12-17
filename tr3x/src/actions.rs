@@ -69,6 +69,15 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
+        id: "t3_copy",
+        title: "Copy from Thread…",
+        keywords: "t3 code block markdown response message command link clipboard",
+        args: &["panel", "copy"],
+        layer: true,
+        slash: slash("copy", "Copy code, messages, commands or a link", None),
+        ..NONE
+    },
+    Action {
         id: "t3_settle",
         title: "Settle Thread",
         keywords: "t3 done close archive inbox",
@@ -283,6 +292,11 @@ pub fn slashes() -> impl Iterator<Item = (&'static Slash, Option<&'static str>)>
 
 pub fn is_slash(name: &str) -> bool {
     slashes().any(|(s, _)| s.name == name)
+}
+
+pub fn handles(line: &str) -> bool {
+    let name = line.split_whitespace().next().unwrap_or("");
+    is_slash(name) && (name != "copy" || line == name)
 }
 
 /// The palette's half, as Lua for `tr3x.lua`.

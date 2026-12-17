@@ -55,6 +55,7 @@ pub struct Menu {
     pub fuzzy: bool,
     /// Details sit at the right edge, in a column of their own.
     pub details_right: bool,
+    pub detail_column: usize,
     /// The filter is drawn elsewhere, such as in an input above the menu.
     pub hide_filter: bool,
     /// Screen rows of the items drawn last, for clicks: (row, index into items).
@@ -221,7 +222,15 @@ impl Menu {
                     - unicode_width::UnicodeWidthStr::width(detail.as_str()).min(detail_room);
                 format!("{}{DIM}{detail}{RESET}", " ".repeat(gap))
             } else {
-                format!("  {DIM}{}{RESET}", fit(&item.detail, detail_room))
+                let pad = self
+                    .detail_column
+                    .min(room / 2)
+                    .saturating_sub(unicode_width::UnicodeWidthStr::width(label.as_str()));
+                format!(
+                    "  {}{DIM}{}{RESET}",
+                    " ".repeat(pad),
+                    fit(&item.detail, detail_room.saturating_sub(pad))
+                )
             };
             let label = if on {
                 format!("{INVERSE}{BOLD} {label} {RESET}")
