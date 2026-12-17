@@ -91,6 +91,13 @@ fn sequence(text: &str) -> Result<String> {
     Ok(format!("\x1b]52;c;{}\x07", STANDARD.encode(text)))
 }
 
+pub async fn send(text: &str) -> Result<()> {
+    out(&sequence(text)?);
+    out(&format!("\r\n  {GREEN}✓ Sent to Rex clipboard{RESET}"));
+    tokio::time::sleep(std::time::Duration::from_millis(650)).await;
+    Ok(())
+}
+
 pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
     let mut choices = sources(state);
     let link = choices.len();
@@ -99,7 +106,7 @@ pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
     reference.section = Some("Thread".into());
     rows.push(reference);
     let title = state.thread()["title"].as_str().unwrap_or_default();
-    if let Some(id) = crate::panel::choose("Copy from thread", title, rows, "Copy").await? {
+    if let Some(id) = crate::panel::choose("Copy from thread", &[title], rows, "Copy").await? {
         let index: usize = id.parse()?;
         let text = if index == link {
             let config = client.server_config().await.ok();
@@ -107,9 +114,7 @@ pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
         } else {
             choices.swap_remove(index).text
         };
-        out(&sequence(&text)?);
-        out(&format!("\r\n  {GREEN}✓ Sent to Rex clipboard{RESET}"));
-        tokio::time::sleep(std::time::Duration::from_millis(650)).await;
+        send(&text).await?;
     }
     Ok(())
 }

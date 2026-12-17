@@ -1438,6 +1438,7 @@ impl Composer {
                     self.send(IfBusy::Queue);
                 }
             }
+            "controls" => self.panel(crate::panel::View::Controls),
             "copy" => self.panel(crate::panel::View::Copy),
             "settle" => self.spawn(lifecycle(Lifecycle::Settle, "Settled")),
             "unsettle" => self.spawn(lifecycle(Lifecycle::Unsettle, "Back in the inbox")),
@@ -1838,6 +1839,15 @@ impl Composer {
             KeyCode::Esc => self.escape(again),
             KeyCode::Backspace if self.editor.cursor == 0 && !self.images.is_empty() => {
                 self.images.pop();
+            }
+            KeyCode::Char('d')
+                if ctrl
+                    && self.editor.text.is_empty()
+                    && self.images.is_empty()
+                    && self.pending().is_none()
+                    && !secret =>
+            {
+                self.panel(crate::panel::View::Controls)
             }
             KeyCode::Char('x') if ctrl => self.command("stop"),
             KeyCode::Char('r') if ctrl && !self.unsent.is_empty() && !secret => self.recover(),
@@ -2492,6 +2502,16 @@ mod tests {
 
     fn names(images: &[crate::paste::Image]) -> Vec<&str> {
         images.iter().map(|i| i.name.as_str()).collect()
+    }
+
+    #[tokio::test]
+    async fn ctrl_d_still_edits_a_draft() {
+        let mut b = Bench::new();
+        b.draft("abc", &[]).await;
+        b.reply.editor.cursor = 1;
+        b.reply
+            .key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
+        assert_eq!(b.reply.editor.string(), "ac");
     }
 
     #[tokio::test]

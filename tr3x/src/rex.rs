@@ -295,6 +295,16 @@ return {{}}"#,
         Ok(mac_apps_in(&clients))
     }
 
+    pub async fn open_url(&self, url: &str) -> Result<()> {
+        anyhow::ensure!(
+            url.starts_with("https://")
+                || url.starts_with("http://")
+                || url.starts_with("t3code://"),
+            "Unsupported thread URL"
+        );
+        self.run(&["open", "--", url], None).await.map(drop)
+    }
+
     /// The client that has `block`, and whether it's connected from this machine.
     pub async fn owner(&self, block: &str) -> Result<Option<(String, bool)>> {
         let inspect = self

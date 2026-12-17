@@ -4,20 +4,21 @@ use crossterm::event::{
 };
 use futures_util::StreamExt;
 
-use crate::chat::one_line;
-use crate::chat::{BLUE, BOLD, DIM, RESET, fit};
+use crate::chat::{BLUE, BOLD, DIM, RESET, fit, one_line};
 use crate::icons::Painter;
 use crate::picker::{Item, Menu, MenuKey};
 use crate::term::out;
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum)]
 pub enum View {
+    Controls,
     Copy,
 }
 
 impl View {
     pub async fn open(self, block: &str, thread: &str) -> Result<()> {
         let (title, name) = match self {
+            Self::Controls => ("Thread Controls", "controls"),
             Self::Copy => ("Copy from Thread", "copy"),
         };
         crate::rex::Rex::find()
@@ -36,6 +37,7 @@ pub async fn run(view: View, target: crate::Target) -> Result<()> {
     let state = client.thread(&thread.thread, true).await?;
     let _scheme = crate::scheme::listen();
     match view {
+        View::Controls => crate::controls::choose(&client, &state).await,
         View::Copy => crate::copy::choose(&client, &state).await,
     }
 }
@@ -51,7 +53,7 @@ impl Drop for Screen {
 
 pub async fn choose(
     title: &str,
-    subtitle: &str,
+    summary: &[&str],
     items: Vec<Item>,
     verb: &str,
 ) -> Result<Option<String>> {
@@ -71,7 +73,7 @@ pub async fn choose(
     out("\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h\x1b[?2004h");
     let _keys = crate::scheme::keys();
     let mut input = EventStream::new();
-    let subtitle = one_line(subtitle);
+    let summary: Vec<_> = summary.iter().map(|s| one_line(s)).collect();
     loop {
         let (cols, rows) = crossterm::terminal::size()?;
         let width = usize::from(cols.saturating_sub(4));
@@ -80,21 +82,28 @@ pub async fn choose(
             frame.push_str(&fit("Enlarge pane · Esc", usize::from(cols)));
         } else {
             let header = fit(title, width);
-            let search = if menu.filter.is_empty() {
-                &subtitle
-            } else {
-                &menu.filter
-            };
-            frame.push_str(&format!(
-                "\x1b[1;3H{BLUE}{BOLD}{header}{RESET}\x1b[2;3H{DIM}{}{RESET}",
-                fit(search, width)
-            ));
+            frame.push_str(&format!("\x1b[1;3H{BLUE}{BOLD}{header}{RESET}"));
+            let count = summary.len().min(usize::from(rows - 5));
+            for (i, line) in summary.iter().take(count).enumerate() {
+                frame.push_str(&format!(
+                    "\x1b[{};3H{DIM}{}{RESET}",
+                    i + 2,
+                    fit(line, width)
+                ));
+            }
+            let top = count as u16 + 2;
+            if !menu.filter.is_empty() {
+                frame.push_str(&format!(
+                    "\x1b[{top};3H{BLUE}› {RESET}{}",
+                    fit(&menu.filter, width - 2)
+                ));
+            }
             for (i, line) in menu
-                .lines(&mut painter, 3, width, usize::from(rows - 4))
+                .lines(&mut painter, top, width, usize::from(rows - top - 1))
                 .iter()
                 .enumerate()
             {
-                frame.push_str(&format!("\x1b[{};3H{line}", i + 4));
+                frame.push_str(&format!("\x1b[{};3H{line}", usize::from(top) + i + 1));
             }
             let hint = if width < 44 {
                 format!("↵ {verb}   Esc Back   ↑↓")

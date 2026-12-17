@@ -69,6 +69,15 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
+        id: "t3_controls",
+        title: "Thread Controls…",
+        keywords: "t3 manage settle rename pin snooze copy fork stop model",
+        args: &["panel", "controls"],
+        layer: true,
+        slash: slash("controls", "Manage this thread", None),
+        ..NONE
+    },
+    Action {
         id: "t3_copy",
         title: "Copy from Thread…",
         keywords: "t3 code block markdown response message command link clipboard",
@@ -296,7 +305,10 @@ pub fn is_slash(name: &str) -> bool {
 
 pub fn handles(line: &str) -> bool {
     let name = line.split_whitespace().next().unwrap_or("");
-    is_slash(name) && (name != "copy" || line == name)
+    ALL.iter().any(|action| {
+        action.slash.as_ref().is_some_and(|s| s.name == name)
+            && (action.args.first() != Some(&"panel") || line == name)
+    })
 }
 
 /// The palette's half, as Lua for `tr3x.lua`.
