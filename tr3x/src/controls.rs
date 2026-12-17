@@ -65,12 +65,6 @@ fn actions(thread: &Value, busy: bool, caps: Capabilities) -> Vec<Item> {
     );
     add(
         "Workspace",
-        "delegate",
-        "Delegate task…",
-        "Start with a profile",
-    );
-    add(
-        "Workspace",
         "visual",
         "Visual dashboard…",
         "Read-only board",
@@ -210,7 +204,7 @@ pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
             return crate::find::go_to(&format!("{}/{new}", client.id()), Some(&owner.0)).await;
         }
         "stop" => {
-            if confirm(&title, "Stop thread and its delegated tasks").await? {
+            if confirm(&title, "Stop thread and its running tasks").await? {
                 let current = client.shell().await?;
                 let fresh = inbox::find_thread(&current, id).context("Thread no longer open")?;
                 ensure!(
@@ -233,7 +227,6 @@ pub async fn choose(client: &Env, state: &ThreadState) -> Result<()> {
                 .await;
         }
         "pr" => return crate::pr::open(&key, &block()?, false).await,
-        "delegate" => return crate::delegate::choose(client, state).await,
         "visual" => return panel::View::Visual.open(&block()?, &key).await,
         "agents" => return crate::agents::choose().await,
         "inspect" => return crate::inspect::choose(client, state).await,

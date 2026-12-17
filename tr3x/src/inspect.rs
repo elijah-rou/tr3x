@@ -216,7 +216,7 @@ fn lines(text: &str, diff: bool, width: usize) -> Vec<String> {
     out
 }
 
-pub async fn read(title: &str, text: &str, diff: bool) -> Result<()> {
+async fn read(title: &str, text: &str, diff: bool) -> Result<()> {
     page(title, text, diff, None).await
 }
 

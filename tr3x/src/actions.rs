@@ -100,19 +100,6 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
-        id: "t3_delegate",
-        title: "Delegate Task…",
-        keywords: "t3 agent profile builder reviewer researcher designer tester",
-        args: &["panel", "delegate"],
-        layer: true,
-        slash: slash(
-            "delegate",
-            "Choose a profile and review a task before starting",
-            None,
-        ),
-        ..NONE
-    },
-    Action {
         id: "t3_visual",
         title: "Visual Dashboard…",
         keywords: "t3 graphical status agents visual dashboard",

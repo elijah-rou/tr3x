@@ -12,7 +12,6 @@ use crate::term::out;
 #[derive(Clone, Copy, Debug, clap::ValueEnum)]
 pub enum View {
     Visual,
-    Delegate,
     Agents,
     Inspect,
     Controls,
@@ -23,7 +22,6 @@ impl View {
     pub async fn open(self, block: &str, thread: &str) -> Result<()> {
         let (title, name) = match self {
             Self::Visual => ("Visual Dashboard", "visual"),
-            Self::Delegate => ("Delegate Task", "delegate"),
             Self::Agents => ("Agent Dashboard", "agents"),
             Self::Inspect => ("Inspect Turns", "inspect"),
             Self::Controls => ("Thread Controls", "controls"),
@@ -53,10 +51,6 @@ pub async fn run(view: View, target: crate::Target) -> Result<()> {
     };
     match view {
         View::Visual => crate::visual::dashboard().await,
-        View::Delegate => {
-            let (client, state) = current.await?;
-            crate::delegate::choose(&client, &state).await
-        }
         View::Agents => crate::agents::choose().await,
         View::Inspect => {
             let (client, state) = current.await?;

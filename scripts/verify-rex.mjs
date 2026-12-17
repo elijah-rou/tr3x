@@ -151,6 +151,17 @@ async function exercise() {
   await clipboard(source, code);
   console.log("Copy preserved tabs, spaces and the final newline");
 
+  key(chat, "ctrl+d");
+  const layer = await until(() => layers().find(b => b.block_id !== chat.block), () => "Ctrl+D did not open controls");
+  const menu = { session: chat.session, block: layer.block_id };
+  await shows(menu, "Settle thread");
+  key(menu, ..."archive", "enter");
+  await shows(menu, "Cancel");
+  key(menu, "enter");
+  await until(() => layers().length === 1, () => "Controls still open after cancelling");
+  assert.deepEqual(commands, []);
+  console.log("Ctrl+D opened controls and cancelling Archive left the thread alone");
+
   const controls = panel("controls");
   await shows(controls, "Settle thread");
   key(controls, ..."settle", "enter");
@@ -174,18 +185,6 @@ async function exercise() {
   await shows(agents, "Pick a color");
   await shows(agents, "Copy thread link");
   console.log("Agent dashboard found the thread awaiting input");
-
-  const task = await slash("/delegate");
-  await shows(task, "Reviewer");
-  key(task, ..."reviewer", "enter");
-  await shows(task, "Where should");
-  key(task, ..."same", "enter");
-  await shows(task, "Describe the task");
-  run("send", "--submit", "-b", task.block, "Check the cap");
-  await shows(task, "Read full prompt");
-  key(task, "enter");
-  await until(() => layers().length === 1, () => "Task review still open after cancelling");
-  console.log("Reviewed and cancelled a task");
 
   const dashboard = await slash("/visual");
   const path = home + "/view";

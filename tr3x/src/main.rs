@@ -9,7 +9,6 @@ mod chat;
 mod compose;
 mod controls;
 mod copy;
-mod delegate;
 mod draft;
 mod fade;
 mod find;

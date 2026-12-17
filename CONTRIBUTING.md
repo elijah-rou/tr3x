@@ -26,10 +26,10 @@ bun scripts/verify-rex.mjs
 
 Expect six results and exit status zero. The check starts a disposable Rex server on
 a private Unix socket and serves fictional T3 data on loopback. It checks the Reply
-layer, clipboard bytes, settlement target, checkpoint range, agent details, cancellation
-and the files sent to a stand-in for terminal-browser. It switches between Retina and
-standard terminal sizes and checks that the temporary files go away. It uses no provider
-and leaves your usual Rex session and T3 configuration alone.
+layer, clipboard bytes, cancelling Archive, settlement target, checkpoint range, agent
+details and the files sent to a stand-in for terminal-browser. It switches between
+Retina and standard terminal sizes and checks that the temporary files go away. It
+uses no provider and leaves your usual Rex session and T3 configuration alone.
 
 For a device check, use the [demo data](#screenshots-without-your-own-threads) below.
 In Rex, open `/copy` and paste the code into a disposable editor. Check that the active
