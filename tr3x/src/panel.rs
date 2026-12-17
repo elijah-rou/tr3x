@@ -43,7 +43,7 @@ pub(crate) fn palette_prompt(
                 "id": key(i, row),
                 "title": one_line(&row.label),
                 "subtitle": one_line(&row.detail),
-                "detail": row.section.as_deref().unwrap_or_default(),
+                "detail": row.shortcut.or(row.section.as_deref()).unwrap_or_default(),
             });
             if let Some(icon) = row.rex_icon {
                 item["icon"] = json!(icon);
@@ -117,7 +117,7 @@ pub enum View {
 impl View {
     pub async fn open(self, block: &str, thread: &str) -> Result<()> {
         let (title, name) = match self {
-            Self::Commands => ("Commands", "commands"),
+            Self::Commands => ("T3 Commands", "commands"),
             Self::Agents => ("Agent Dashboard", "agents"),
             Self::Inspect => ("Inspect Turns", "inspect"),
             Self::Controls => ("Thread Controls", "controls"),

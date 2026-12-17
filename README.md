@@ -34,19 +34,21 @@ its own: every message, approval and setting goes to T3.
 
 ## Try the Rex controls
 
-Press **Ctrl+G** in Reply, type `t3 settings`, `t3 inspect` or `t3 copy`, then press
-Enter. You can do this in the middle of a draft. With one supported Rex app
-connected and this build’s actions loaded, the picker also offers Rex actions.
-Choose **Rex Command palette…** to search the rest. Otherwise, T3 commands
-open in a panel over the conversation.
+Press **Ctrl+Shift+P** in Reply to search T3 Code commands. Type `settings`,
+`inspect` or `copy` and press Enter. The list shows the direct shortcuts too.
+Open and dismiss a picker midway through a draft and keep typing where you left
+off. **Cmd+Shift+P** still opens Rex’s own command palette on Mac.
 
-Ctrl+D in an empty Reply goes straight to thread controls. **Settings…**
-covers the [thread, T3 server and display](docs/usage.md#settings).
-**Copy…** leads with the text itself. **Expand preview…** lets you
-[search and read the full selection](docs/usage.md#copying-text).
+With one supported app attached and the server actions loaded, tr3x uses
+Rex’s picker. Otherwise it opens a panel over the conversation.
 
-Use Rex’s **Activity** sidebar for status at a glance and `/agents` for details
-by [status and project](docs/usage.md#agent-dashboard) across machines.
+Press **Ctrl+D** for thread controls, including Settle. **Ctrl+Comma** opens
+[Settings](docs/usage.md#settings). **Ctrl+Shift+C** lists text you can copy,
+with [full previews](docs/usage.md#copying-text). **Ctrl+Shift+I** inspects a turn.
+
+Use Rex’s **Activity** sidebar for status at a glance and **Ctrl+Period** for
+the [dashboard grouped by status and project](docs/usage.md#agent-dashboard)
+across machines.
 
 ### Keep your current TR3X and add Preview
 
@@ -60,7 +62,7 @@ target/release/tr3x install --preview
 Connected Rex clients can now choose **T3 Code** or **T3 Code · Preview**
 in the sidebar. Both show the same live T3 threads. Preview has separate
 display settings, drafts and actions. Your existing shortcuts stay with
-the regular install. Use Ctrl+G inside Preview to search its commands.
+the regular install. Use Ctrl+Shift+P inside Preview to search its commands.
 Shared T3 preferences start read-only on standard pairings. The host owner
 can [enable saving](docs/hosting.md#allow-shared-t3-settings) separately.
 
@@ -98,11 +100,11 @@ automatic updates. From a clone, `sh install.sh` builds with cargo instead.
 | See your threads | Open Rex. The **T3 Code** session has a tab per open thread. |
 | Start a thread | ⌘T in the session, or ⌃⌘N anywhere. The chips pick project, model and worktree. ⌃⌘O picks a project and worktree first. |
 | Reply | Type under the conversation, Enter. `/` lists commands and the agent's skills, `$` its skills, `@` files. |
-| Search commands | Press Ctrl+G in Reply, then type a name like `t3 inspect`. |
-| Copy code or a message | Enter `/copy` or press ⌃⌘Y, then choose the text or **Expand preview…**. |
-| Manage a thread | Press Ctrl+D in an empty Reply or enter `/controls`. |
-| Inspect a turn | Enter `/inspect` to see tool calls, results and saved changes. |
-| Follow agents | Rex’s **Activity** sidebar shows pane status. `/agents` lists activity and requests across machines. |
+| Search commands | Press Ctrl+Shift+P in Reply, then type a name like `t3 inspect`. |
+| Copy code or a message | Press Ctrl+Shift+C or enter `/copy`, then choose the text or **Expand preview…**. |
+| Manage a thread | Press Ctrl+D in Reply or enter `/controls`. |
+| Inspect a turn | Press Ctrl+Shift+I or enter `/inspect` to see tool calls, results and saved changes. |
+| Follow agents | Rex’s **Activity** sidebar shows pane status. Press Ctrl+Period or enter `/agents` to see activity across machines. |
 | Answer an approval | Click **Approve**, **Always** or **Decline**, or type `a`, `s` or `d`. |
 | Open a link or preview | ⌃⌘B picks from the thread's links and previews, newest first. `/browse localhost:3000` opens an address. |
 | Jump to what needs you | ⌃⌘I, on any machine. |

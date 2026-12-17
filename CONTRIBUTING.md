@@ -29,10 +29,13 @@ with sync disabled on a disposable Rex server. A simulated Rex app connects over
 a private Unix socket. It exercises actions from Reply, the app and `rex do`,
 checks isolation between tr3x installations, copies a block, searches a long
 message in the expanded preview and tries to settle a thread that just
-started running. Ctrl+G opens Settings, Inspect, Agents and the app’s command
-palette while a draft stays in Reply. In Preview it opens a new tab and asks
-the same app to select it. Open must send a URL to the client owning the pane. It also reproduces the Mac app returning
-focus to Reply 230 ms after a picker choice, then sends Esc through Rex to
+started running. Ctrl+Shift+P searches T3 commands even when the app
+advertises Rex actions. The check opens Settings, Inspect and Agents,
+verifies the shortcut hints and tries the direct keys with a draft and the
+cursor mid-word. It also opens search while slash completions are visible.
+In Preview, command search opens a new tab and asks the same app to select it.
+Open must send a URL to the client owning the pane. The check reproduces the
+Mac app returning focus to Reply 230 ms after a picker choice, then sends Esc through Rex to
 check that the saved diff gets the key. An app without the
 session and a second app check that the list stays in the thread.
 The exercise opens Settings from Reply and Controls, cancels a change,
@@ -54,11 +57,13 @@ exercise uses fictional T3 data on loopback and no provider.
 For a device check, use the [demo data](#screenshots-without-your-own-threads) below.
 To test the native pickers, load this build’s actions on the test Rex server
 with the same tr3x state directory as the demo. With one app connected, type
-a draft and press Ctrl+G. Search for `t3 settings` and `t3 inspect` in turn.
-Open the matching picker each time and cancel. Check that the draft stays
-in Reply. Choose **Rex Command palette…** when available and verify the
-app’s own palette opens on that device. Clear the draft. Try Ctrl+D in an
-empty Reply and enter `/copy`, `/controls`, `/settings` and `/inspect` in turn.
+`draft`, move left twice and press Ctrl+Shift+P. Search for `t3 settings`
+and `t3 inspect` in turn. Open the matching picker each time and cancel.
+Check the shortcut hints. Confirm that the T3 list contains no Rex commands
+and that Cmd+Shift+P still opens Rex’s palette. Try Ctrl+G, Ctrl+Comma,
+Ctrl+Shift+I, Ctrl+Shift+C, Ctrl+Period and Ctrl+D. Dismiss each view without
+taking an action. Type `z` and check for `drazft` in Reply. Clear the draft,
+open Ctrl+D again, then try `/copy`, `/controls`, `/settings` and `/inspect`.
 In Settings check the machine name, scope and current values. On a disposable
 machine with write access, select a different T3 preference and verify that
 Cancel is first and the old and new values are visible. Cancel the change.
@@ -68,7 +73,7 @@ title. On Mac, Esc clears the filter and another Esc returns to Reply. Try the
 corresponding actions in ⌘⇧P if the app lists them. Choose a saved turn diff.
 Without clicking, press Esc once and verify the diff closes and Reply has focus.
 With a second app connected, check that the copy list opens over the thread
-and the other app gets no prompt. Ctrl+G should now search T3 commands
+and the other app gets no prompt. Ctrl+Shift+P should search T3 commands
 in the same kind of panel. Check that `t3 inspect` opens the turn list.
 In the floating inspector Esc should return to the list first.
 

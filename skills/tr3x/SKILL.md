@@ -10,8 +10,10 @@ sidebar order, for every machine Rex is paired with. T3 runs the agents and hold
 thread's state. tr3x only follows it and sends T3 what the user does, so a fix is almost never
 "edit tr3x's state"; it's "make T3 or Rex right, and let sync catch up".
 
-In Reply, Ctrl+G searches commands. Type `t3 settings`, `t3 copy`, `t3 inspect`
-or `t3 agents` and press Enter. Ctrl+D opens controls in an empty Reply.
+In Reply, Ctrl+Shift+P or Ctrl+G searches T3 commands. Type `settings`,
+`copy`, `inspect` or `agents` and press Enter. Direct keys work while drafting.
+Ctrl+Comma opens Settings, Ctrl+Shift+C opens Copy, Ctrl+Shift+I opens Inspect,
+Ctrl+Period opens the agent dashboard and Ctrl+D opens thread controls.
 With both installations on one Rex host, use the target session’s Reply.
 The global shortcuts still belong to the regular installation.
 
