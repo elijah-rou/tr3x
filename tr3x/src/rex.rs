@@ -217,7 +217,12 @@ impl Rex {
         }) {
             return Ok(false);
         }
-        let action = format!("t3_{view}");
+        let prefix = if crate::state::preview() {
+            "t3_preview_"
+        } else {
+            "t3_"
+        };
+        let action = format!("{prefix}{view}");
         let Ok(map) = self.json(&["keymap", "--json"], None).await else {
             return Ok(false);
         };
@@ -547,6 +552,7 @@ pub const PANE_ENV: &[&str] = &[
     "XDG_CONFIG_HOME",
     "TR3X_REX",
     "TR3X_PASSIVE",
+    "TR3X_PREVIEW",
     "TR3X_PERF",
     "TR3X_SESSION_LABEL",
 ];

@@ -24,7 +24,7 @@ Set `TR3X_REX` if the CLI is outside PATH and the usual Mac app locations.
 bun scripts/verify-rex.mjs
 ```
 
-Expect nine results and exit status zero. The check loads the build’s Lua actions
+Expect twelve results and exit status zero. The check loads the build’s Lua actions
 with sync disabled on a disposable Rex server. A simulated Rex app connects over
 a private Unix socket. It exercises actions from Reply, the app and `rex do`,
 checks isolation between tr3x installations, copies a block and tries to settle
@@ -35,7 +35,11 @@ session and a second app check that the list stays in the thread.
 The check also covers Reply, clipboard bytes, cancelling Archive, the settlement
 target, checkpoint range, agent details and the files sent to a stand-in for
 terminal-browser. It switches between Retina and standard terminal sizes and
-checks cleanup. It uses fictional T3 data on loopback and no provider.
+checks cleanup. It then installs Preview alongside a regular sync in the same
+disposable Rex, checks a refused symlink and failed reload, opens native
+pickers, and verifies that reloading and uninstalling preserve the regular
+session, shortcuts and pairings. Closing a Preview tab must leave the T3
+thread alone. It uses fictional T3 data on loopback and no provider.
 
 For a device check, use the [demo data](#screenshots-without-your-own-threads) below.
 To test the native pickers, load this build’s actions on the test Rex server

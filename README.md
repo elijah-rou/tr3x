@@ -47,11 +47,24 @@ across machines.
 [These actions and panels](docs/usage.md#keys-and-commands) work without a browser.
 Only the optional graphical dashboard and patch viewer use terminal-browser.
 
-The installer below fetches the upstream release. To try these changes,
-[build this checkout](CONTRIBUTING.md#build-and-test)
-and [run it alongside your installation](CONTRIBUTING.md#run-your-build-beside-an-installed-one).
-The development session uses its own panels. The installed actions still point
-at the installed binary.
+### Keep your current TR3X and add Preview
+
+On the machine that hosts Rex, run these commands from the fork checkout.
+
+```sh
+cargo build --release --locked -p tr3x
+target/release/tr3x install --preview
+```
+
+Connected Rex clients can now choose **T3 Code** or **T3 Code · Preview**
+in the sidebar. Both show the same live T3 threads. Preview has separate
+display settings, drafts and actions. Your existing shortcuts stay with
+the regular install. Use Ctrl+D or the slash commands inside Preview.
+
+See [Preview setup and removal](docs/hosting.md#run-preview-alongside-tr3x)
+for details. For a one-off developer session, use
+[dev-restart](CONTRIBUTING.md#run-your-build-beside-an-installed-one).
+The installer below downloads the upstream release.
 
 ![Agent activity in a Rex panel](docs/assets/agents.png)
 

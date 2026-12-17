@@ -67,6 +67,9 @@ use crate::t3::Lifecycle;
 #[derive(Parser)]
 #[command(name = "tr3x", version, about = "Rex as the interface to T3 Code.")]
 struct Cli {
+    /// Use the separate Preview installation and its own Rex session.
+    #[arg(long, global = true)]
+    preview: bool,
     /// `KEY=VALUE` for one of tr3x's own settings, as a pane's starter hands them on.
     #[arg(long = "set-env", global = true, hide = true)]
     set_env: Vec<String>,
@@ -515,7 +518,14 @@ fn main() {
         // SAFETY: no other thread exists yet.
         unsafe { std::env::set_var("PATH", joined) };
     }
-    let cli = Cli::parse();
+    let mut cli = Cli::parse();
+    if cli.preview
+        || icons::real_exe()
+            .file_name()
+            .is_some_and(|name| name == "tr3x-preview")
+    {
+        cli.set_env.push("TR3X_PREVIEW=1".into());
+    }
     // A pane starts again once the binary it runs is replaced; this is the one it started on.
     icons::note_binary();
     icons::note_resumed();
@@ -704,7 +714,7 @@ fn interactive() -> bool {
 
 async fn run(cli: Cli) -> Result<()> {
     match cli.command {
-        Command::Sync { no_first, log } => sync::run(!no_first, log).await,
+        Command::Sync { no_first, log } => sync::run(!no_first && !state::preview(), log).await,
         Command::Chat { thread, passive } => {
             let role = if reply::own_pane() {
                 chat::Role::Conversation
@@ -1026,6 +1036,12 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Tabs { args } => {
             println!("{}", tabs::apply(&args)?);
             Ok(())
+        }
+        Command::Install { update: false } if state::preview() => install::preview::install().await,
+        Command::Uninstall if state::preview() => install::preview::remove().await,
+        Command::Doctor if state::preview() => install::preview::doctor().await,
+        Command::Install { update: true } | Command::Update { .. } if state::preview() => {
+            bail!("{}", update::PREVIEW_UPDATE)
         }
         Command::Install { update } => install::install(update).await,
         Command::Update { check, auto, wait } => update::run(check, auto, wait).await,

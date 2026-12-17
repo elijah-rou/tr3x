@@ -1518,6 +1518,7 @@ impl Composer {
                 Ok(note) => self.note(note, false),
                 Err(e) => self.note(format!("{e:#}"), true),
             },
+            "update" if crate::state::preview() => self.note(crate::update::PREVIEW_UPDATE, false),
             "update" => match std::env::var("REX_BLOCK") {
                 Ok(block) => self.spawn(async move {
                     crate::update::open_layer(&block).await?;
