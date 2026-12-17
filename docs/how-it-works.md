@@ -194,7 +194,7 @@ machine it's paired with, and draws what T3 says into one Rex session.
   `~/Library/Caches/tr3x/icons`, else T3's monogram and colour. Provider logos are T3's, in
   `tr3x/assets/logos`.
 
-## The browser pane
+## Opening links and files
 
 - With Leaf installed, the picker lists the thread's links, HTML previews and the paths to
   Markdown, PDF, Office files and pictures in its messages; its changes (`leaf diff --branch` in
@@ -202,35 +202,20 @@ machine it's paired with, and draws what T3 says into one Rex session.
   `leaf sim install` has turned simulators on, a booted simulator or Leaf's first iPhone. It
   sorts by where the conversation last touched each: a mention, a preview, the last file edit
   for the changes, the last mention of the pull request. The simulator comes last. Documents,
-  diffs, pull requests and simulators open in Leaf; web links and HTML previews stay in
-  terminal-browser by default (`TR3X_BROWSER=leaf` on macOS sends web pages to Leaf too).
+  diffs, pull requests and simulators open in Leaf. On a Mac host, setting
+  `TR3X_BROWSER=leaf` opts into opening web pages in Leaf too.
 - One pane shows per window. Picking something else opens it beside that pane and detaches any
   Leaf pane (`session.detach_block`): it keeps running out of sight. Picking it again puts it
   back (`session.move_block`) as it was. Each window keeps its last four Leaf panes; the oldest
   past that closes, and a closed window's are closed with it. `viewer.json` in the state
   directory remembers which pane shows what. The picker lists them first, the one showing marked
   Showing, the rest Open. The Leaf pane gets a full `PATH`, since Leaf runs `git` and `gh`.
-- Rex opens a clicked link on the device that clicks it and doesn't tell tr3x, so a click can't
-  reach the pane. **Open…** (⌃⌘B) and `/browse` do it instead. The picker lists
-  the thread's last 40 links and HTML previews, newest first, each once, skipping tool output;
-  previews only where T3 keeps their pages on this machine. It also takes a typed address.
-- The pane splits off the right of the window's whole layout, so it runs full height beside the
-  conversation and a Reply pane alike. The thread keeps 42% of the width. One browser per
-  window: a second link opens as a tab in it (`terminal-browser ls` finds the browser on the
-  pane's terminal, since browsers share one background process).
-- It runs on the machine Rex's server runs on. `localhost` is that machine's, and every device
-  on the session sees and drives the same page.
-- Only `http(s)` addresses, a bare `host` or `host:port` (opened as `http://`), and local files
-  open. Other schemes, a leading `-` and control characters are refused.
-- An empty **Browser** pane, or one left at a shell prompt after a Rex restart, is reused. One
-  running something else is left alone.
-- Without terminal-browser, the pane offers to install it: Enter fetches
-  `terminal-browser.sh/install`, downloads the release it names for this machine, checks it
-  against the SHA-256 listed there, unpacks it to `~/.local/share/terminal-browser/app` and
-  writes the `~/.local/bin/terminal-browser` launcher. Then the pane opens the link. `q` closes; closing mid-download stops it and leaves nothing behind. On Linux it names
-  any system libraries Chromium still needs.
-- terminal-browser runs with `DO_NOT_TRACK=1`, so its usage telemetry stays off.
-  `tr3x doctor` says whether it's installed.
+- **Open…** (⌃⌘B) offers the last 40 links and previews, newest first, skipping
+  tool output and duplicates. It also accepts a typed address. `/browse` uses
+  the most recent item or the address supplied after the command.
+- Web addresses go through `rex open` to the app that owns the source pane.
+  Rex handles localhost forwarding. HTML files must be regular files on the
+  host. Rex downloads a selected file to the client before opening it.
 
 ## Other devices
 

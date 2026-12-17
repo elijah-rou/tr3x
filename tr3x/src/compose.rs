@@ -1117,6 +1117,18 @@ impl Composer {
                 hint_room,
             );
             text.push_str(&format!("\x1b[{r};{c}H{}{DIM}{shown}{RESET}", self.fill));
+        } else if self.editor.text.is_empty()
+            && self.images.is_empty()
+            && self.pending().is_none()
+            && self.secret().is_none()
+            && hint_room >= 16
+        {
+            let hint = if hint_room >= 35 {
+                "Ctrl+G Commands   Ctrl+D Controls"
+            } else {
+                "Ctrl+G Commands"
+            };
+            text.push_str(&format!("\x1b[{r};{c}H{}{DIM} {hint}{RESET}", self.fill));
         }
         // The cursor hides while a button has focus, as it does on a chip in a new thread.
         let cursor = if self.focus.is_some() { "?25l" } else { "?25h" };
@@ -1322,7 +1334,7 @@ impl Composer {
         if let Some(command) = trimmed.strip_prefix('/')
             // The `/` commands are actions.rs's. Anything else starting with `/`, such as a
             // path, is a message.
-            && crate::actions::is_slash(command.split_whitespace().next().unwrap_or(""))
+            && crate::actions::handles(command)
             && !self.slash.is_theirs(trimmed)
         {
             let command = command.to_string();
@@ -1397,6 +1409,15 @@ impl Composer {
         });
     }
 
+    fn panel(&mut self, view: crate::panel::View) {
+        let thread = self.thread_key();
+        self.spawn(async move {
+            let block = std::env::var("REX_BLOCK").context("Open this thread in Rex first")?;
+            view.open(&block, &thread).await?;
+            Ok(String::new())
+        });
+    }
+
     fn command(&mut self, line: &str) {
         let (name, arg) = line
             .split_once(' ')
@@ -1429,6 +1450,11 @@ impl Composer {
                     self.send(IfBusy::Queue);
                 }
             }
+            "controls" => self.panel(crate::panel::View::Controls),
+            "settings" => self.panel(crate::panel::View::Settings),
+            "inspect" => self.panel(crate::panel::View::Inspect),
+            "agents" | "visual" => self.panel(crate::panel::View::Agents),
+            "copy" => self.panel(crate::panel::View::Copy),
             "settle" => self.spawn(lifecycle(Lifecycle::Settle, "Settled")),
             "unsettle" => self.spawn(lifecycle(Lifecycle::Unsettle, "Back in the inbox")),
             "wake" => self.spawn(lifecycle(Lifecycle::Wake, "Awake")),
@@ -1504,6 +1530,7 @@ impl Composer {
                 Ok(note) => self.note(note, false),
                 Err(e) => self.note(format!("{e:#}"), true),
             },
+            "update" if crate::state::preview() => self.note(crate::update::PREVIEW_UPDATE, false),
             "update" => match std::env::var("REX_BLOCK") {
                 Ok(block) => self.spawn(async move {
                     crate::update::open_layer(&block).await?;
@@ -1555,8 +1582,6 @@ impl Composer {
                     let _ = tx.send(done);
                 });
             }
-            // The address or path given, else the thread's newest link, HTML preview or
-            // document, beside the thread: in Leaf, else terminal-browser.
             "browse" => {
                 let newest = || {
                     let state = self.state.as_ref()?;
@@ -1721,6 +1746,14 @@ impl Composer {
             });
             return;
         }
+        if key.code == KeyCode::Char('g')
+            && key.modifiers == KeyModifiers::CONTROL
+            && self.secret().is_none()
+        {
+            self.escape = Escape::default();
+            self.panel(crate::panel::View::Commands);
+            return;
+        }
         let again = self.escape.again(&key);
         // Tab takes the suggestion into the input, Esc puts it away.
         if self.focus.is_none() && key.modifiers.is_empty() {
@@ -1828,6 +1861,15 @@ impl Composer {
             KeyCode::Esc => self.escape(again),
             KeyCode::Backspace if self.editor.cursor == 0 && !self.images.is_empty() => {
                 self.images.pop();
+            }
+            KeyCode::Char('d')
+                if ctrl
+                    && self.editor.text.is_empty()
+                    && self.images.is_empty()
+                    && self.pending().is_none()
+                    && !secret =>
+            {
+                self.panel(crate::panel::View::Controls)
             }
             KeyCode::Char('x') if ctrl => self.command("stop"),
             KeyCode::Char('r') if ctrl && !self.unsent.is_empty() && !secret => self.recover(),
@@ -2482,6 +2524,16 @@ mod tests {
 
     fn names(images: &[crate::paste::Image]) -> Vec<&str> {
         images.iter().map(|i| i.name.as_str()).collect()
+    }
+
+    #[tokio::test]
+    async fn ctrl_d_still_edits_a_draft() {
+        let mut b = Bench::new();
+        b.draft("abc", &[]).await;
+        b.reply.editor.cursor = 1;
+        b.reply
+            .key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
+        assert_eq!(b.reply.editor.string(), "ac");
     }
 
     #[tokio::test]

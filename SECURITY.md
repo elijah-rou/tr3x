@@ -35,9 +35,8 @@ paired with. That's the job, so it's worth knowing exactly what it holds and who
 - **Rex's tailnet device**, on a Linux host: the installer runs Rex's server as a systemd user
   service and, where Tailscale is there, as its own HTTPS device on your tailnet.
 
-Nothing else of tr3x's own: no telemetry, no analytics, no other servers. The exceptions are
-what an agent's HTML preview asks for, and the browser pane, below: the pages you open in it,
-and terminal-browser's download from `terminal-browser.sh` when you press Enter on its offer.
+tr3x has no telemetry or analytics. A conversation’s HTML preview can make
+network requests, as can pages you choose to open.
 
 Updating itself means tr3x runs whatever this repository releases, as `install.sh` does. A
 release is checked against its SHA-256 and must say the version it claims, but both come from
@@ -66,23 +65,17 @@ tr3x: without one, previews show as links. `TR3X_CHROME` points
 tr3x at a different browser, for instance one in a sandbox or on a network with limited
 access. `tr3x doctor` says whether it found one.
 
-## The browser pane
+## Opening links and files
 
-With [Leaf](https://github.com/DeepanshuMishraa/leaf) installed, the pane runs Leaf for files,
-diffs, pull requests and simulators (reading git and GitHub with your `git` and `gh`), while web
-pages stay in terminal-browser unless `TR3X_BROWSER=leaf` is set on macOS. tr3x never installs
-Leaf and passes it no tokens.
+Rex opens web addresses on the client that owns the pane. Rex may forward
+a localhost port to that client. Opening a host HTML file transfers a copy
+to the client. Only open pages and files you trust. A downloaded page runs
+in your device’s browser and may use its existing sign-ins.
 
-The browser pane runs [terminal-browser](https://terminal-browser.com), a full Chromium, on the
-machine Rex's server runs on. It opens only what you pick or type, and only web addresses and
-local files. A page there can reach what that machine can, `localhost` and your tailnet
-included, as any browser tab would, and every device on the session drives it. tr3x passes it no
-tokens.
-
-Installing it from the pane checks the download against the SHA-256 terminal-browser's
-installer lists. Both come from terminal-browser's site, as with its own installer. tr3x turns
-its usage telemetry off (`DO_NOT_TRACK=1`). The pane stays optional: without terminal-browser,
-nothing installs or opens until you press Enter.
+[Leaf](https://github.com/DeepanshuMishraa/leaf) is optional. It runs on
+the host for documents, changes, pull requests and simulators, using your
+`git` and `gh`. With `TR3X_BROWSER=leaf` on a Mac host, Leaf also opens
+web pages there. tr3x never installs Leaf or passes it tokens.
 
 ## Reporting a problem
 

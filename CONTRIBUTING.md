@@ -11,8 +11,76 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
 
-CI runs the last three on every pull request. Tests use a fake T3 server, so they don't need
-T3 running.
+With Actions enabled, CI runs the last three on pull requests. Tests use a fake T3
+server, so they don't need T3 running.
+
+## Exercise the Rex panels
+
+After the release build, run the following from the repository root with a recent Rex
+CLI and [Bun](https://bun.sh) 1.3.13 or later. You can pass a binary path as the first argument.
+Set `TR3X_REX` if the CLI is outside PATH and the usual Mac app locations.
+
+```sh
+bun scripts/verify-rex.mjs
+```
+
+Expect eighteen results and exit status zero. The check loads the build’s Lua actions
+with sync disabled on a disposable Rex server. A simulated Rex app connects over
+a private Unix socket. It exercises actions from Reply, the app and `rex do`,
+checks isolation between tr3x installations, copies a block, searches a long
+message in the expanded preview and tries to settle a thread that just
+started running. Ctrl+G opens Settings, Inspect, Agents and the app’s command
+palette while a draft stays in Reply. In Preview it opens a new tab and asks
+the same app to select it. Open must send a URL to the client owning the pane. It also reproduces the Mac app returning
+focus to Reply 230 ms after a picker choice, then sends Esc through Rex to
+check that the saved diff gets the key. An app without the
+session and a second app check that the list stays in the thread.
+The exercise opens Settings from Reply and Controls, cancels a change,
+rejects an outdated confirmation and verifies the exact single-field patch.
+It checks local edits in the panel, read-only access in Preview and a
+disposable settings-only connection. A fake T3 CLI records which session
+is revoked. The original pairing must stay byte-for-byte identical.
+The check also covers Reply, clipboard bytes, cancelling Archive, the settlement
+target, checkpoint range, agent details and a dashboard grouped by status and
+project. It changes the viewport from desktop to phone width and checks both
+the legacy alias and the absence of a browser launch. It then installs
+Preview alongside a regular sync in the same disposable Rex, checks a refused
+symlink and failed reload, opens native pickers, and verifies that reloading
+and uninstalling preserve the regular session, shortcuts and pairings. On
+Linux, it replaces the running build and checks that Reply refreshes after a
+draft clears. Closing a Preview tab must leave the T3 thread alone. The
+exercise uses fictional T3 data on loopback and no provider.
+
+For a device check, use the [demo data](#screenshots-without-your-own-threads) below.
+To test the native pickers, load this build’s actions on the test Rex server
+with the same tr3x state directory as the demo. With one app connected, type
+a draft and press Ctrl+G. Search for `t3 settings` and `t3 inspect` in turn.
+Open the matching picker each time and cancel. Check that the draft stays
+in Reply. Choose **Rex Command palette…** when available and verify the
+app’s own palette opens on that device. Clear the draft. Try Ctrl+D in an
+empty Reply and enter `/copy`, `/controls`, `/settings` and `/inspect` in turn.
+In Settings check the machine name, scope and current values. On a disposable
+machine with write access, select a different T3 preference and verify that
+Cancel is first and the old and new values are visible. Cancel the change.
+Check Preview’s display preferences separately from the regular session.
+Check for Rex’s own picker and room to type the filter even on a long thread
+title. On Mac, Esc clears the filter and another Esc returns to Reply. Try the
+corresponding actions in ⌘⇧P if the app lists them. Choose a saved turn diff.
+Without clicking, press Esc once and verify the diff closes and Reply has focus.
+With a second app connected, check that the copy list opens over the thread
+and the other app gets no prompt. Ctrl+G should now search T3 commands
+in the same kind of panel. Check that `t3 inspect` opens the turn list.
+In the floating inspector Esc should return to the list first.
+
+In Rex, open `/copy` and check that messages start with their actual text and
+show a person or star icon. Choose **Expand preview…**, search for a word near
+the end of a long message and check the match is visible. Scroll with Page Up. Copy a block and
+paste it into a disposable editor. Check that the active
+device gets the text. Use `/agents` to open a thread and confirm focus moves on that
+device. Filter the dashboard by status and project, then narrow the window
+and scroll to a different project. Verify that the project and status stay
+above the selection. Choose a turn diff in `/inspect`, check wrapping and
+copy the text with C.
 
 ## Run your build beside an installed one
 
@@ -101,4 +169,3 @@ Agents use your own provider logins.
 
 To finish, stop the sync, run `rex kill <session>`, then stop the second T3. Killing the
 session closes any Rex window still showing it.
-

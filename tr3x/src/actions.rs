@@ -69,6 +69,59 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
+        id: "t3_commands",
+        title: "Search Commands…",
+        keywords: "t3 rex search actions command palette settings inspect",
+        args: &["panel", "commands"],
+        layer: true,
+        ..NONE
+    },
+    Action {
+        id: "t3_controls",
+        title: "Thread Controls…",
+        keywords: "t3 manage settle rename pin snooze copy fork stop model",
+        args: &["panel", "controls"],
+        layer: true,
+        slash: slash("controls", "Manage this thread", None),
+        ..NONE
+    },
+    Action {
+        id: "t3_settings",
+        title: "Settings…",
+        keywords: "t3 settings preferences defaults model provider access display width status tabs connections machines",
+        args: &["panel", "settings"],
+        layer: true,
+        slash: slash("settings", "Thread, T3 Code, TR3X and connections", None),
+        ..NONE
+    },
+    Action {
+        id: "t3_copy",
+        title: "Copy from Thread…",
+        keywords: "t3 code block markdown response message command link clipboard",
+        args: &["panel", "copy"],
+        layer: true,
+        slash: slash("copy", "Copy code, messages, commands or a link", None),
+        ..NONE
+    },
+    Action {
+        id: "t3_inspect",
+        title: "Inspect Turns…",
+        keywords: "t3 tools changes files patch diff output",
+        args: &["panel", "inspect"],
+        layer: true,
+        slash: slash("inspect", "Review tool calls and changes by turn", None),
+        ..NONE
+    },
+    Action {
+        id: "t3_agents",
+        title: "Agent Dashboard…",
+        keywords: "t3 agent status approvals questions attention child machine",
+        args: &["panel", "agents"],
+        layer: true,
+        slash: slash("agents", "Follow threads by status and project", None),
+        ..NONE
+    },
+    Action {
         id: "t3_settle",
         title: "Settle Thread",
         keywords: "t3 done close archive inbox",
@@ -207,7 +260,11 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
-        slash: slash("browse", "Open beside the thread", Some("address or path")),
+        slash: slash(
+            "browse",
+            "Open a link, preview or document",
+            Some("address or path"),
+        ),
         ..NONE
     },
     Action {
@@ -282,7 +339,16 @@ pub fn slashes() -> impl Iterator<Item = (&'static Slash, Option<&'static str>)>
 }
 
 pub fn is_slash(name: &str) -> bool {
-    slashes().any(|(s, _)| s.name == name)
+    name == "visual" || slashes().any(|(s, _)| s.name == name)
+}
+
+pub fn handles(line: &str) -> bool {
+    let name = line.split_whitespace().next().unwrap_or("");
+    line == "visual"
+        || ALL.iter().any(|action| {
+            action.slash.as_ref().is_some_and(|s| s.name == name)
+                && (action.args.first() != Some(&"panel") || line == name)
+        })
 }
 
 /// The palette's half, as Lua for `tr3x.lua`.
@@ -307,8 +373,14 @@ pub fn lua() -> String {
     out
 }
 
-fn quote(s: &str) -> String {
-    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+pub(crate) fn quote(s: &str) -> String {
+    format!(
+        "\"{}\"",
+        s.replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\r', "\\r")
+            .replace('\n', "\\n")
+    )
 }
 
 #[cfg(test)]
@@ -329,6 +401,29 @@ mod tests {
             }
             assert!(!a.id.is_empty() || a.slash.is_some());
         }
+    }
+
+    #[test]
+    fn settings_owns_only_the_bare_command() {
+        assert!(handles("settings"));
+        for provider_command in [
+            "settings list",
+            "settings\tset",
+            "settings.toml",
+            "settings-other",
+        ] {
+            assert!(!handles(provider_command));
+        }
+    }
+
+    #[test]
+    fn one_dashboard_with_an_exact_legacy_alias() {
+        assert!(handles("agents"));
+        assert!(handles("visual"));
+        assert!(!handles("visual explain"));
+        assert!(!handles("visualize"));
+        assert!(!slashes().any(|(s, _)| s.name == "visual"));
+        assert!(!lua().contains("t3_visual"));
     }
 
     #[test]

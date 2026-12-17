@@ -2,10 +2,13 @@
 //! state; Rex shows each open thread as a window in one session.
 
 mod actions;
+mod agents;
 mod ask;
 mod browse;
 mod chat;
 mod compose;
+mod controls;
+mod copy;
 mod draft;
 mod fade;
 mod find;
@@ -13,12 +16,14 @@ mod finder;
 mod fold;
 mod forward;
 mod icons;
+mod inspect;
 mod install;
 mod leaf;
 mod link;
 mod machines;
 mod media;
 mod new;
+mod panel;
 mod panes;
 mod paste;
 mod perf;
@@ -33,6 +38,7 @@ mod render;
 mod reply;
 mod rex;
 mod scheme;
+mod settings;
 mod slash;
 mod state;
 mod status;
@@ -42,7 +48,6 @@ mod sync;
 mod t3;
 mod tabs;
 mod term;
-mod terminal_browser;
 mod update;
 mod usage;
 mod viewer;
@@ -61,6 +66,9 @@ use crate::t3::Lifecycle;
 #[derive(Parser)]
 #[command(name = "tr3x", version, about = "Rex as the interface to T3 Code.")]
 struct Cli {
+    /// Use the separate Preview installation and its own Rex session.
+    #[arg(long, global = true)]
+    preview: bool,
     /// `KEY=VALUE` for one of tr3x's own settings, as a pane's starter hands them on.
     #[arg(long = "set-env", global = true, hide = true)]
     set_env: Vec<String>,
@@ -137,6 +145,14 @@ enum Command {
     /// Choose the model, effort and access for the thread's next message, in a floating layer.
     #[command(hide = true)]
     Model(Target),
+    #[command(hide = true)]
+    Panel {
+        view: panel::View,
+        #[command(flatten)]
+        selection: panel::Selection,
+        #[command(flatten)]
+        target: Target,
+    },
     /// Find Thread: every thread on every machine, to bring one back. The palette's Find
     /// Thread… runs it in a floating layer.
     #[command(hide = true)]
@@ -253,7 +269,6 @@ enum Command {
     /// Open….
     #[command(hide = true)]
     Links(Target),
-    /// Open an address, file, or picker id beside the thread: in Leaf, else terminal-browser.
     #[command(hide = true)]
     Browse {
         url: String,
@@ -261,9 +276,6 @@ enum Command {
         #[arg(long, env = "REX_BLOCK")]
         block: String,
     },
-    /// The browser pane without terminal-browser: offers to install it, then opens `url`.
-    #[command(hide = true)]
-    BrowserPane { url: String },
     /// The pull request drawer, as `pr` opens it.
     #[command(hide = true)]
     PrPane {
@@ -370,6 +382,11 @@ enum Command {
     },
     /// List the machines Rex follows.
     Envs,
+    #[command(about = "Manage the separate local T3 settings connection")]
+    SettingsAccess {
+        #[arg(value_enum, default_value = "status")]
+        action: settings::Access,
+    },
     /// Rename or forget a machine.
     Env {
         #[command(subcommand)]
@@ -496,7 +513,14 @@ fn main() {
         // SAFETY: no other thread exists yet.
         unsafe { std::env::set_var("PATH", joined) };
     }
-    let cli = Cli::parse();
+    let mut cli = Cli::parse();
+    if cli.preview
+        || icons::real_exe()
+            .file_name()
+            .is_some_and(|name| name == "tr3x-preview")
+    {
+        cli.set_env.push("TR3X_PREVIEW=1".into());
+    }
     // A pane starts again once the binary it runs is replaced; this is the one it started on.
     icons::note_binary();
     icons::note_resumed();
@@ -685,7 +709,7 @@ fn interactive() -> bool {
 
 async fn run(cli: Cli) -> Result<()> {
     match cli.command {
-        Command::Sync { no_first, log } => sync::run(!no_first, log).await,
+        Command::Sync { no_first, log } => sync::run(!no_first && !state::preview(), log).await,
         Command::Chat { thread, passive } => {
             let role = if reply::own_pane() {
                 chat::Role::Conversation
@@ -759,6 +783,18 @@ async fn run(cli: Cli) -> Result<()> {
                 .or(State::load().session())
                 .context("tr3x hasn't synced yet")?;
             pick::float(&session, &thread, pick::Field::Model).await
+        }
+        Command::Panel {
+            view,
+            target,
+            selection,
+        } => {
+            let result = panel::run(view, target, &selection).await;
+            if interactive() && !selection.items {
+                shown(result).await
+            } else {
+                result
+            }
         }
         Command::Blocks { thread } => chat::dump(thread).await,
         Command::Settle(t) => lifecycle(&t, Lifecycle::Settle).await,
@@ -866,7 +902,6 @@ async fn run(cli: Cli) -> Result<()> {
         }
         Command::Links(t) => browse::print_items(&t.resolve().await?).await,
         Command::Browse { url, block } => browse::open(&block, &url).await,
-        Command::BrowserPane { url } => browse::pane(url).await,
         Command::PrPane { thread, create } => pr::pane(thread, create).await,
         Command::Which(t) => {
             println!("{}", t.resolve().await?);
@@ -979,6 +1014,7 @@ async fn run(cli: Cli) -> Result<()> {
             result
         }
         Command::Envs => machines::list().await,
+        Command::SettingsAccess { action } => settings::manage(action).await,
         Command::Env { action } => match action {
             EnvAction::Rename { machine, name } => machines::rename(&machine, &name).await,
             EnvAction::Forget { machine } => machines::forget(&machine).await,
@@ -994,6 +1030,12 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Tabs { args } => {
             println!("{}", tabs::apply(&args)?);
             Ok(())
+        }
+        Command::Install { update: false } if state::preview() => install::preview::install().await,
+        Command::Uninstall if state::preview() => install::preview::remove().await,
+        Command::Doctor if state::preview() => install::preview::doctor().await,
+        Command::Install { update: true } | Command::Update { .. } if state::preview() => {
+            bail!("{}", update::PREVIEW_UPDATE)
         }
         Command::Install { update } => install::install(update).await,
         Command::Update { check, auto, wait } => update::run(check, auto, wait).await,

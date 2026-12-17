@@ -28,10 +28,14 @@ use crate::state::{Disk, Group, Next, State, Window};
 use crate::t3;
 
 pub const SESSION_LABEL: &str = "T3 Code";
+pub const PREVIEW_LABEL: &str = "T3 Code · Preview";
 
 /// The session's name: "T3 Code", or `TR3X_SESSION_LABEL`, for a development sync beside an
 /// installed one.
 fn session_label() -> String {
+    if crate::state::preview() {
+        return PREVIEW_LABEL.into();
+    }
     std::env::var("TR3X_SESSION_LABEL")
         .ok()
         .filter(|l| !l.trim().is_empty())
@@ -367,7 +371,7 @@ const SUMMON_GRACE_MS: i64 = 60_000;
 /// A subagent gets a window only while it works or needs you. Once it finishes, its result
 /// belongs to the parent thread, which is where T3 shows it. A failure T3 has settled is
 /// history too: the parent was told, and nothing waits on it.
-fn shown_subagent(thread: &Value, now: i64) -> bool {
+pub fn shown_subagent(thread: &Value, now: i64) -> bool {
     if thread["lineage"]["relationshipToParent"] != "subagent" || !thread["archivedAt"].is_null() {
         return false;
     }
@@ -949,7 +953,7 @@ return out
 /// (`TR3X_PASSIVE`) starts panes that only read, beside an installed one.
 fn chat_argv(program: &str, args: &[&str]) -> Value {
     let mut argv = crate::rex::pane_argv(program, args);
-    if std::env::var_os("TR3X_PASSIVE").is_some() {
+    if crate::state::preview() || std::env::var_os("TR3X_PASSIVE").is_some() {
         argv.push("--passive".into());
     }
     json!(argv)
@@ -1321,7 +1325,9 @@ impl Syncer {
             group,
             health,
         );
-        self.closed.append(&mut plan.settle);
+        if !crate::state::preview() {
+            self.closed.append(&mut plan.settle);
+        }
         plan.close.append(&mut extra);
         let closing = plan.close.clone();
         let own_pane = crate::reply::own_pane();
@@ -1561,7 +1567,9 @@ pub async fn run(first: bool, log: bool) -> Result<()> {
         log_to_file()?;
     }
     // Once a day: tr3x's and each machine's T3's updates. On `auto`, tr3x installs its own.
-    tokio::spawn(crate::update::follow());
+    if !crate::state::preview() {
+        tokio::spawn(crate::update::follow());
+    }
     // The panes join here rather than each following the shell from T3. Served once, for as
     // long as sync runs: following T3 again after an error keeps the panes that joined.
     let (panes, mut heard) = match Panes::serve() {

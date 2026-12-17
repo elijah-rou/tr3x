@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Press **Ctrl+G** in Reply to search T3 commands and available Rex actions. **Ctrl+D** in an empty Reply opens thread controls, including Settle and Settings.
+- Copy messages, fenced blocks and commands from the original text. **Expand preview…** searches the full text. Inspect shows tool output and saved turn diffs.
+- Follow threads in one terminal dashboard grouped by status and project. Open hands web links to Rex. The embedded terminal-browser integration and its installer have been removed.
+- Run **T3 Code · Preview** alongside a regular installation with `tr3x install --preview`. Local display preferences are separate. T3 preferences are shared on the selected machine and require write access to change.
+
 ## 0.3.0
 
 - **Leaf beside the thread, alongside terminal-browser.** With [Leaf](https://github.com/DeepanshuMishraa/leaf) installed, **Open…** (⌃⌘B) lists what the conversation touched last first and opens more than pages: the thread's changes as a side-by-side diff, its pull request, a simulator, and the Markdown, PDFs, Office files and pictures the thread mentions. One pane shows at a time; the last four Leaf panes keep running out of sight, listed first under **Open…**, so going back to a document, diff or simulator is instant and finds it as you left it.
