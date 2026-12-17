@@ -38,17 +38,32 @@ impl Page {
         Ok(page)
     }
 
-    fn update(&self, data: &Value) -> Result<()> {
+    fn write(&self, file: &str, script: String) -> Result<()> {
         let tmp = self.0.path().join("next.js");
-        fs::write(&tmp, script(data)?)?;
-        fs::rename(tmp, self.0.path().join("data.js"))?;
+        fs::write(&tmp, script)?;
+        fs::rename(tmp, self.0.path().join(file))?;
         Ok(())
+    }
+
+    fn update(&self, data: &Value) -> Result<()> {
+        self.write("data.js", script(data)?)
+    }
+
+    fn resize(&self) -> Result<()> {
+        let pixels = crossterm::terminal::window_size()
+            .ok()
+            .filter(|size| size.columns > 0)
+            .map(|size| f64::from(size.width) / f64::from(size.columns))
+            .unwrap_or_default();
+        self.write("size.js", format!("window.setCellWidth({pixels});"))
     }
 
     async fn open(&self, program: &Path) -> Result<()> {
         let mut hangup = signal(SignalKind::hangup())?;
         let mut terminate = signal(SignalKind::terminate())?;
         let mut interrupt = signal(SignalKind::interrupt())?;
+        let mut resize = signal(SignalKind::window_change())?;
+        self.resize()?;
         let mut browser = Command::new(program)
             .arg("open")
             .arg(self.0.path().join("index.html"))
@@ -56,15 +71,18 @@ impl Page {
             .kill_on_drop(true)
             .spawn()
             .context("Could not start terminal-browser")?;
-        tokio::select! {
-            status = browser.wait() => {
-                let status = status?;
-                ensure!(status.success(), "terminal-browser exited with {status}");
-                return Ok(());
+        loop {
+            tokio::select! {
+                status = browser.wait() => {
+                    let status = status?;
+                    ensure!(status.success(), "terminal-browser exited with {status}");
+                    return Ok(());
+                }
+                _ = resize.recv() => self.resize()?,
+                _ = hangup.recv() => break,
+                _ = terminate.recv() => break,
+                _ = interrupt.recv() => break,
             }
-            _ = hangup.recv() => {}
-            _ = terminate.recv() => {}
-            _ = interrupt.recv() => {}
         }
         browser.kill().await?;
         Ok(())
@@ -85,17 +103,19 @@ pub async fn dashboard() -> Result<()> {
     let page = Page::new(&board.snapshot(&hub))?;
     let browser = page.open(&program);
     tokio::pin!(browser);
+    let mut refresh = tokio::time::interval(Duration::from_millis(150));
+    refresh.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut changed = false;
     loop {
         tokio::select! {
             result = &mut browser => return result,
             Some((id, event)) = events.recv() => {
                 board.apply(id, event);
-                tokio::time::sleep(Duration::from_millis(150)).await;
-                for _ in 0..32 {
-                    let Ok((id, event)) = events.try_recv() else {break};
-                    board.apply(id, event);
-                }
+                changed = true;
+            }
+            _ = refresh.tick(), if changed => {
                 page.update(&board.snapshot(&hub))?;
+                changed = false;
             }
         }
     }

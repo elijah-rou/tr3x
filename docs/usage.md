@@ -66,8 +66,9 @@ can draw two read-only views. If it’s missing, `/visual` opens the text dashbo
 - Enter `/inspect` and choose a **Turn diff**. Press V to see the saved patch grouped by
   file. Search by path, collapse files or switch off line wrapping to compare long lines.
   Ctrl+W closes the browser tab. C in the text view copies the patch.
-- Press / to focus search in either view. On a small screen, expand a row to see the
-  columns that no longer fit.
+- Press / to focus search in either view. The text scales with the terminal cell size
+  when Rex switches displays. On a small screen, expand a row to see the columns
+  that no longer fit.
 
 ![A turn’s saved changes with line numbers, additions and deletions](assets/visual-diff.png)
 

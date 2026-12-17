@@ -187,14 +187,24 @@ async function exercise() {
   await until(() => layers().length === 1, () => "Task review still open after cancelling");
   console.log("Reviewed and cancelled a task");
 
-  run("send", "--submit", "-b", chat.block, "/visual");
-  const page = home + "/board.js";
-  await until(() => existsSync(page) && readFileSync(page, "utf8").includes("Pick a color"), () => "Missing dashboard data");
-  assert(readFileSync(home + "/board.html", "utf8").includes("Agent activity"));
-  await until(() => layers().length === 1, () => "Visual layer still open");
+  const dashboard = await slash("/visual");
+  const path = home + "/view";
+  const view = await until(() => existsSync(path) && readFileSync(path, "utf8").trim(), () => "Missing browser view");
+  const file = name => readFileSync(view + "/" + name, "utf8");
+  await until(() => file("data.js").includes("Pick a color"), () => "Missing dashboard data");
+  assert(file("index.html").includes("Agent activity"));
+  for (const [columns, rows, cell_width_px, cell_height_px] of [[181, 40, 16, 39], [95, 31, 8, 16]]) {
+    const args = { columns, rows, cell_width_px, cell_height_px };
+    const request = JSON.stringify({ block_id: dashboard.block, args });
+    run("api", "call", "-s", dashboard.session, "com.superlogical.terminal.resize", request);
+    await until(() => file("size.js") === "window.setCellWidth(" + cell_width_px + ");",
+      () => "Wrong terminal cell width " + file("size.js"));
+  }
+  key(dashboard, "enter");
+  await until(() => layers().length === 1 && !existsSync(view), () => "Visual layer or files left open");
   assert.equal(commands.length, 1);
   assert.deepEqual(unexpected, []);
-  console.log("Visual dashboard supplied both files to the browser stand-in");
+  console.log("Dashboard reported both display sizes to the browser stand-in and cleaned up");
 }
 
 let t3, host;
@@ -208,9 +218,7 @@ try {
   } } });
   writeFileSync(home + "/terminal-browser", [
     "#!/bin/sh", "set -eu", 'test "$1" = open', 'cd "$(dirname "$2")"',
-    'cp index.html "$HOME/board.html"', 'for i in 1 2 3 4 5; do',
-    '  if grep -q "Pick a color" data.js; then cp data.js "$HOME/board.js"; exit 0; fi',
-    "  sleep 1", "done", "exit 1", "",
+    'pwd > "$HOME/view"', "read -r key", "",
   ].join("\n"), { mode: 0o700 });
   writeFileSync(home + "/init.lua", "");
   host = Bun.spawn([rex, "server", "run", "--listen", socket, "--config", home + "/init.lua",

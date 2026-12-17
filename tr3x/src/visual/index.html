@@ -19,7 +19,7 @@
     --blue:#225bb6;--amber:#955205;--red:#b02743;--green:#077650;--violet:#6240ab}
 }
 * {box-sizing:border-box}
-body {margin:0}
+body {margin:0;container-type:inline-size}
 main {max-width:1280px; margin:auto; padding:clamp(14px,3vw,36px)}
 h1,p {margin:0}
 h1 {font-size:22px; line-height:1.2; letter-spacing:-.6px; font-weight:630}
@@ -93,7 +93,16 @@ footer {margin:15px 0 0}
 .line.remove {background:color-mix(in srgb,var(--red) 11%,transparent)}
 .hunk {color:var(--blue);background:color-mix(in srgb,var(--blue) 11%,transparent)}
 .filemeta {color:var(--muted)}
-@media(max-width:750px) {
+@media(min-aspect-ratio:5/3) {
+  main {padding-block:18px}
+  header {margin-bottom:14px}
+  .tools {margin:14px 0 10px}
+  .grid {padding-block:7px}
+  summary.grid {min-height:50px}
+  .metric {padding-block:10px;gap:5px}
+  footer {margin-top:12px}
+}
+@container(max-width:750px) {
   .grid {grid-template-columns:minmax(0,2fr) minmax(0,1fr) 102px 10px;gap:10px;padding:10px 12px}
   .grid .model {display:none!important}
   .metric {padding:10px}
@@ -102,7 +111,7 @@ footer {margin:15px 0 0}
   .metric .state::before {display:none}
   .metric .state {font-size:11px}
 }
-@media(max-width:540px) {
+@container(max-width:540px) {
   .grid {grid-template-columns:minmax(0,1fr) 95px 9px; gap:6px}
   .grid .device {display:none!important}
   .labels {display:none}
@@ -371,22 +380,33 @@ window.showSnapshot = data => {
   last = signature;
   board(data);
 };
-function refresh() {
+function load(name) {
   const feed = document.createElement("script");
   feed.nonce = nonce;
-  feed.src = "data.js?" + Date.now();
+  feed.src = name + ".js?" + Date.now();
   feed.onload = () => {
     feed.remove();
-    if (follow) setTimeout(refresh,1500);
+    if (name === "data" && follow) setTimeout(() => load("data"),1500);
   };
   feed.onerror = () => {
     feed.remove();
+    if (name !== "data") return;
     $("live").textContent = "Disconnected";
     $("live").classList.add("pending");
   };
   document.head.append(feed);
 }
-refresh();
+const pixelRatio = window.devicePixelRatio || 1;
+window.setCellWidth = pixels => {
+  document.documentElement.style.zoom = Math.min(3, Math.max(1, pixels / (8 * pixelRatio)));
+};
+let pendingResize;
+window.addEventListener("resize", () => {
+  clearTimeout(pendingResize);
+  pendingResize = setTimeout(() => load("size"), 120);
+});
+load("size");
+load("data");
 </script>
 </body>
 </html>
