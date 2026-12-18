@@ -104,7 +104,7 @@ pub struct Menu {
     pub detail_column: usize,
     /// The filter is drawn elsewhere, such as in an input above the menu.
     pub hide_filter: bool,
-    pub hide_prefix: &'static str,
+    pub search_prefix: &'static str,
     /// Screen rows of the items drawn last, for clicks: (row, index into items).
     rows: Vec<(u16, usize)>,
 }
@@ -141,7 +141,8 @@ impl Menu {
             .filter(|&i| {
                 let item = &self.items[i];
                 let hay = format!(
-                    "{} {} {} {}",
+                    "{} {} {} {} {}",
+                    self.search_prefix,
                     item.label,
                     item.detail,
                     item.section.as_deref().unwrap_or(""),
@@ -273,12 +274,7 @@ impl Menu {
                 Trailing::Value(value) if room >= 12 => (value.width() + 2).min(room / 2),
                 _ => 0,
             };
-            let label = fit(
-                item.label
-                    .strip_prefix(self.hide_prefix)
-                    .unwrap_or(&item.label),
-                room - reserve,
-            );
+            let label = fit(&item.label, room - reserve);
             let detail_room = room.saturating_sub(label.width() + 2);
             let (detail, right) = match &item.trailing {
                 Trailing::Shortcut(keys) if keys.len() <= detail_room => (*keys, true),
@@ -780,13 +776,13 @@ mod tests {
 
     #[test]
     fn a_shortcut_never_loses_its_last_key() {
-        let mut row = Item::new("copy", "T3 Copy…");
+        let mut row = Item::new("copy", "Copy…");
         row.trailing = Trailing::Shortcut("Ctrl+Shift+C");
         let mut menu = Menu::new(vec![row], None);
         let mut painter = Painter::default();
         let mut render = |width| menu.lines(&mut painter, 0, width, 1).join("");
         let narrow = render(21);
-        assert!(narrow.contains("T3 Copy…") && !narrow.contains("Ctrl"));
+        assert!(narrow.contains("Copy…") && !narrow.contains("Ctrl"));
         assert!(render(35).contains("Ctrl+Shift+C"));
     }
 

@@ -61,10 +61,11 @@ exercise uses fictional T3 data on loopback and no provider.
 For a device check, use the [demo data](#screenshots-without-your-own-threads) below.
 To test the native pickers, load this build’s actions on the test Rex server
 with the same tr3x state directory as the demo. With one app connected, type
-`draft`, move left twice and press Ctrl+Shift+P. Search for `t3 settings`
-and `t3 inspect` in turn. Open the matching picker each time and cancel.
-Check the shortcut hints. Confirm that the T3 list contains no Rex commands
-and that Cmd+Shift+P still opens Rex’s palette. Try Ctrl+G, Ctrl+Comma,
+`draft`, move left twice and press Ctrl+G. Check that **T3 Commands** appears
+once in the heading and that no action or navigation row starts with `T3 `.
+Search for `settings`, open it and cancel. Repeat with Ctrl+Shift+P and
+`inspect`. Check the shortcut hints. Confirm that the T3 list contains no Rex
+commands and that Cmd+Shift+P still opens Rex’s palette. Try Ctrl+Comma,
 Ctrl+Shift+I, Ctrl+Shift+C, Ctrl+Period and Ctrl+D. Dismiss each view without
 taking an action. Type `z` and check for `drazft` in Reply. Clear the draft,
 open Ctrl+D again, then try `/copy`, `/controls`, `/settings` and `/inspect`.
@@ -83,7 +84,8 @@ corresponding actions in ⌘⇧P if the app lists them. Choose a saved turn diff
 Without clicking, press Esc once and verify the diff closes and Reply has focus.
 With a second app connected, check that the copy list opens over the thread
 and the other app gets no prompt. Ctrl+Shift+P should search T3 commands
-in the same kind of panel. Check that `t3 inspect` opens the turn list.
+in the same kind of panel. Check that `settings` and `t3 settings` both open
+Settings and that `t3 inspect` opens the turn list.
 In the floating inspector Esc should return to the list first.
 
 In Rex, open `/copy` and check that messages start with their actual text and

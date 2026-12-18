@@ -100,7 +100,7 @@ automatic updates. From a clone, `sh install.sh` builds with cargo instead.
 | See your threads | Open Rex. The **T3 Code** session has a tab per open thread. |
 | Start a thread | ⌘T in the session, or ⌃⌘N anywhere. The chips pick project, model and worktree. ⌃⌘O picks a project and worktree first. |
 | Reply | Type under the conversation, Enter. `/` lists commands and the agent's skills, `$` its skills, `@` files. |
-| Search commands | Press Ctrl+Shift+P in Reply, then type a name like `t3 inspect`. |
+| Search commands | Press Ctrl+G or Ctrl+Shift+P in Reply, then type a name like `inspect`. |
 | Copy code or a message | Press Ctrl+Shift+C or enter `/copy`, then choose the text or **Expand preview…**. |
 | Manage a thread | Press Ctrl+D in Reply or enter `/controls`. |
 | Inspect a turn | Press Ctrl+Shift+I or enter `/inspect` to see tool calls, results and saved changes. |
