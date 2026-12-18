@@ -23,13 +23,13 @@ async function exercise(server) {
     return { session: chat.session, block: layer.block_id };
   }
   const ctx = { ...fixture, server, checks, has, chat, layers, slash };
-  const palette = (chat, layers, preview = false) => exerciseClient({ ...ctx, chat, layers, preview });
+  const palette = (chat, layers, installation = null) => exerciseClient({ ...ctx, chat, layers, installation });
   await palette(chat, layers);
   for (const test of checks.values()) await test.terminal?.(ctx);
   assert.equal(commands.length, has("controls") ? 2 : 0);
   assert.deepEqual(unexpected, []);
   assert(!existsSync(home + "/browser-started"));
-  for (const name of ["questions", "preview", "settings"]) await checks.get(name)?.after({ ...ctx, palette });
+  for (const name of ["questions", "install", "settings"]) await checks.get(name)?.after({ ...ctx, palette });
   assert.deepEqual(unexpected, []);
 }
 

@@ -22,7 +22,7 @@ export function checkPrompt({ prompt, has }) {
   }
 }
 
-export async function draft({ has, chat, key, pick, shows, preview, until, performed, session_id, run, window, layers, block_id }) {
+export async function draft({ has, chat, key, pick, shows, installation, until, performed, session_id, run, window, layers, block_id }) {
   if (has("settings")) {
     for (const shortcut of ["ctrl+g", "ctrl+shift+p"]) {
       key(chat, shortcut);
@@ -47,7 +47,7 @@ export async function draft({ has, chat, key, pick, shows, preview, until, perfo
     await until(() => layers().length === 1, () => "Agents still open");
     await shows(chat, "unsentdraft");
   }
-  if (preview) {
+  if (installation) {
     key(chat, "ctrl+shift+p");
     await pick("New thread…");
     const opened = await until(() => performed.shift(), () => "Missing new thread handoff");
