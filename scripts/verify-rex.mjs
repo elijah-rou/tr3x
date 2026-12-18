@@ -252,14 +252,17 @@ async function palette(chat, layers, preview = false) {
     }
     if (prompt.title === "T3 Commands") {
       assert.equal(prompt.placeholder, "Type to filter");
-      assert(prompt.items.every(item => item.title.startsWith("T3 ")));
-      assert(prompt.items.some(item => item.title === "T3 New thread…"));
+      assert(prompt.items.every(item => !/^T3\s/i.test(item.title)), "Command rows repeat the picker title");
+      assert.deepEqual(prompt.items.filter(item => item.id.startsWith("go:")).map(item => item.title), [
+        "New thread…", "Open project…", "Inbox · Go to thread that needs you", "Answer a request…",
+        "Parent thread", "Go to subagent", "Open links and files…",
+      ]);
       assert(!prompt.items.some(item => /Visual|Delete|Quit|Approve Always/.test(item.title)));
       for (const [title, detail] of [
-        ["T3 Settings…", "Ctrl+,"], ["T3 Inspect turns…", "Ctrl+Shift+I"],
-        ["T3 Copy…", "Ctrl+Shift+C"], ["T3 Agents dashboard…", "Ctrl+."],
-        ["T3 Thread controls…", "Ctrl+D"], ["T3 Show pull request", "#42 · Open"],
-        ["T3 Model, effort and access…", "test"],
+        ["Settings…", "Ctrl+,"], ["Inspect turns…", "Ctrl+Shift+I"],
+        ["Copy…", "Ctrl+Shift+C"], ["Agents dashboard…", "Ctrl+."],
+        ["Thread controls…", "Ctrl+D"], ["Show pull request", "#42 · Open"],
+        ["Model, effort and access…", "test"],
       ]) {
         assert.equal(prompt.items.find(item => item.title === title)?.detail, detail, title);
       }
@@ -370,21 +373,24 @@ async function palette(chat, layers, preview = false) {
       {name: "client.quit", kind: "client", title: "Quit"},
     ] }));
     await shows(chat, "Ctrl+Shift+P Commands");
-    key(chat, ..."unsentdraft", "ctrl+shift+p");
-    await pick("T3 Settings…");
-    await pick("Thread", false);
-    await shows(chat, "unsentdraft");
+    key(chat, ..."unsentdraft");
+    for (const shortcut of ["ctrl+g", "ctrl+shift+p"]) {
+      key(chat, shortcut);
+      await pick("Settings…", true, "T3 Commands");
+      await pick("Thread", false);
+      await shows(chat, "unsentdraft");
+    }
     key(chat, "ctrl+shift+p");
-    await pick("T3 Inspect turns…");
+    await pick("Inspect turns…");
     await pick("Turn diff", false);
     await shows(chat, "unsentdraft");
     key(chat, "ctrl+shift+p");
-    await pick("T3 Agents dashboard…");
+    await pick("Agents dashboard…");
     await dismissAgents();
     await shows(chat, "unsentdraft");
     if (preview) {
       key(chat, "ctrl+shift+p");
-      await pick("T3 New thread…");
+      await pick("New thread…");
       const opened = await until(() => performed.shift(), () => "Missing new thread handoff");
       assert.equal(opened.action, "session.select");
       assert.equal(opened.args.session_id, session_id);
@@ -398,8 +404,8 @@ async function palette(chat, layers, preview = false) {
     }
     key(chat, "left", "left");
     for (const [chord, label, title] of [
-      ["ctrl+shift+p", "T3 Settings…", "T3 Commands"],
-      ["ctrl+g", "T3 Inspect turns…", "T3 Commands"],
+      ["ctrl+shift+p", "Settings…", "T3 Commands"],
+      ["ctrl+g", "Inspect turns…", "T3 Commands"],
       ["ctrl+d", "Settle thread", "Thread controls · Idle"],
       ["ctrl+,", "Connections", preview ? "Settings · Preview" : "Settings"],
       ["ctrl+shift+c", "Bounded retries", "Copy"],
@@ -419,7 +425,7 @@ async function palette(chat, layers, preview = false) {
     await shows(chat, "Review tool calls and changes by turn");
     await shows(chat, "/ins");
     key(chat, "ctrl+shift+p");
-    await pick("T3 Copy…", false, "T3 Commands");
+    await pick("Copy…", false, "T3 Commands");
     key(chat, "x");
     await shows(chat, "/insx");
     key(chat, "ctrl+c");
@@ -541,7 +547,8 @@ async function palette(chat, layers, preview = false) {
       const search = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing private command search");
       const fallback = { session: session_id, block: search.block_id };
       await shows(fallback, "Inspect turns");
-      assert(!run("capture", "--trim", "-b", fallback.block).includes("T3 Inspect turns"));
+      const lines = run("capture", "--trim", "-b", fallback.block).split("\n").map(line => line.trim());
+      assert.deepEqual(lines.filter(line => line.startsWith("T3 ")), ["T3 Commands"]);
       await shows(fallback, "Ctrl+Shift+I");
       key(fallback, ..."t3", "space", ..."settings", "enter");
       await shows(fallback, "Connections");

@@ -151,7 +151,7 @@ local function add_commands(prompt)
   local actions = {}
   for _, cmd in ipairs(NAVIGATION) do
     local id = "go:" .. cmd[1]
-    table.insert(prompt.items, { id = id, title = "T3 " .. cmd[2], icon = cmd[3] })
+    table.insert(prompt.items, { id = id, title = cmd[2], icon = cmd[3] })
     actions[id] = action_name("t3_" .. cmd[1])
   end
   return actions

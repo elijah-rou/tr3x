@@ -153,7 +153,7 @@ async fn snooze() -> Result<Option<Lifecycle>> {
     )))
 }
 
-fn commands(mut rows: Vec<Item>) -> Vec<Item> {
+fn commands(mut rows: Vec<Item>) -> Menu {
     let mut controls = Item::new("controls", "Thread controls…");
     controls.trailing = Trailing::Shortcut("Ctrl+D");
     rows.push(controls);
@@ -181,11 +181,14 @@ fn commands(mut rows: Vec<Item>) -> Vec<Item> {
             "pr" | "fork" => (row.label.as_str(), "branch"),
             _ => (row.label.as_str(), "tag"),
         };
-        row.label = format!("T3 {name}");
+        row.label = name.into();
         row.detail.clear();
         row.rex_icon = Some(icon);
     }
-    rows
+    let mut menu = Menu::new(rows, None);
+    menu.search_prefix = "T3";
+    menu.fuzzy = true;
+    menu
 }
 
 pub async fn choose(
@@ -216,9 +219,7 @@ pub async fn choose(
     let block = || std::env::var("REX_BLOCK").context("Open this thread in Rex first");
     let mut choice = None;
     if search {
-        let mut menu = Menu::new(commands(rows.clone()), None);
-        menu.hide_prefix = "T3 ";
-        menu.fuzzy = true;
+        let mut menu = commands(rows.clone());
         let Some(at) = selection
             .select("T3 Commands", &[], &mut menu, "Open", |_| (&key, run))
             .await?
@@ -403,9 +404,11 @@ mod tests {
             settlement: true,
             snooze: true,
         };
-        let mut menu = Menu::new(commands(actions(&json!({}), true, caps, "Fast")), None);
-        menu.fuzzy = true;
+        let mut menu = commands(actions(&json!({}), true, caps, "Fast"));
+        assert!(menu.items.iter().all(|item| !item.label.starts_with("T3 ")));
         for (query, id) in [
+            ("settings", "settings"),
+            ("inspect", "inspect"),
             ("t3 settings", "settings"),
             ("T3 Inspect", "inspect"),
             ("agents", "agents"),

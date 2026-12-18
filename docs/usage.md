@@ -4,10 +4,9 @@ Every key, command and setting. New to it? Start with [getting started](../READM
 
 ## Keys and commands
 
-Press **Ctrl+Shift+P** in Reply to search T3 Code commands. Type `settings`,
-`inspect`, `copy` or `agents` and press Enter. You can include the prefix,
-as in `t3 settings`. **Ctrl+G** is an alias. On Mac, **Cmd+Shift+P** opens
-Rex’s own command palette.
+Press **Ctrl+G** or **Ctrl+Shift+P** in Reply to search T3 Code commands.
+Type `settings`, `inspect`, `copy` or `agents` and press Enter.
+On Mac, **Cmd+Shift+P** opens Rex’s own command palette.
 
 | In Reply | Shortcut | Other way |
 | --- | --- | --- |
@@ -45,8 +44,9 @@ see just the number.
 
 Rex sends picker prompts to every connected app. When tr3x sees another app,
 it keeps these lists in a floating panel over the thread. Anyone viewing that
-session can see the panel. Reply also uses a panel for older clients, long
-lists, and servers without matching tr3x actions. A `rex do` action uses a
+session can see the panel. This panel also accepts searches like `t3 settings`.
+Reply uses the same panel for older clients, long lists and servers without
+matching tr3x actions. A `rex do` action uses a
 picker only when the sole app is attached to the target session.
 
 | | |
@@ -55,7 +55,7 @@ picker only when the sole app is attached to the target session.
 | New thread | ⌘T or + in the T3 Code session, or ⌃⌘N anywhere. Type the first message; the chips under it pick the project, model, effort, access, and Local or New worktree and its base branch. **Add folder…** in the project chip adds a project: type a path, Tab completes it. Tab moves to the chips, Enter or a click opens one, typing filters. Enter sends. The tab becomes the thread's. |
 | Reply | Type in Reply, Enter to send. One chip under it shows the model, effort and access, and beside it any provider usage limits at 20% remaining or less, yellow at 20% and red at 10%. A message to a running thread steers it or queues behind it, as T3's Follow-up behavior setting says; ⌘Enter does the other for one message, as in T3. Shift+Enter, Alt+Enter or Ctrl+J for a new line; Reply grows with the text, up to 8 lines or 35% of the window, and shrinks back once sent. Typing in the conversation moves you to Reply. A send that fails puts your text and pictures back; if you've started something new by then, they wait under a red **Unsent message** line and ⌃R brings them back ahead of it. With T3's prompt suggestions on (T3 0.1.12 or later), the empty input shows a dimmed guess at your next message after a finished turn; Tab takes it, Esc puts it away, typing hides it. |
 | Typing keys | As in Claude Code and Codex: Esc twice clears the input and its pictures, and ⌘Z brings the text back; Esc on an empty input stops a running thread; ↑ at the start brings back what you sent before, ↓ goes forward again and back to what you'd typed. As in any Mac text field: ↑ ↓ and ⌘← ⌘→ by the rows on screen, ⌥← ⌥→ by word, ⌥↑ ⌥↓ by paragraph, ⌘↑ ⌘↓ to the start and end; ⌘⌫ ⌥⌫ ⌘⌦ ⌥⌦ delete to the row's start, a word, to the row's end, the next word; ⌘Z ⌘⇧Z undo and redo; ⌃A ⌃E ⌃B ⌃F ⌃P ⌃N ⌃H ⌃K ⌃Y ⌃T ⌃O, with ⌃U and ⌃W as in a shell. The same keys work in New Thread and Rename. |
-| Command search | Press Ctrl+Shift+P in Reply and type a few words. Try `t3 copy` or `t3 inspect`. |
+| Command search | Press Ctrl+G or Ctrl+Shift+P in Reply and type `copy` or `inspect`. |
 | Copy | Press Ctrl+Shift+C or enter `/copy`. Choose the text directly or use **Expand preview…** to [search and read full messages](#copying-text). |
 | Thread controls | Press Ctrl+D in Reply, enter `/controls` or choose **Thread Controls…** in the palette. See the project, branch, model, context and current activity. Type to filter actions. Stop and Archive ask first. While work is running or a question is pending, the controls hide Settle and Archive. |
 | Settings | Press Ctrl+Comma, enter `/settings` or choose **Settings…** in Thread Controls. [Choose the scope](#settings) before changing a preference. |
@@ -120,7 +120,7 @@ to 1 MiB. For a selection already on screen, use Rex’s **Enter Copy Mode**.
 
 ## Settings
 
-Press Ctrl+Comma in Reply, search for `t3 settings` with Ctrl+Shift+P or choose **Settings…**
+Press Ctrl+Comma in Reply, search for `settings` with Ctrl+G or choose **Settings…**
 from thread controls. The opening menu shows the current model, machine and access
 to shared preferences. Type to filter a list. Choose a value marked **Current**
 to go back without saving.
