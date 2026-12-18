@@ -65,6 +65,7 @@ automatic updates. From a clone, `sh install.sh` builds with cargo instead.
 | Reply | Type under the conversation, Enter. `/` lists commands and the agent's skills, `$` its skills, `@` files. |
 | Answer an approval | Click **Approve**, **Always** or **Decline**, or type `a`, `s` or `d`. |
 | Open a link or preview | ⌃⌘B picks from the thread's links and previews, newest first. `/browse localhost:3000` opens an address. |
+| Follow agents | Rex’s **Activity** sidebar shows pane status. Press Ctrl+Period or enter `/agents` to see activity across machines. |
 | Jump to what needs you | ⌃⌘I, on any machine. |
 | Settle a thread | Close its tab. **Find Thread…** (⌘⇧P) brings it back. |
 

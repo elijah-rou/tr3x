@@ -220,6 +220,18 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
+        id: "t3_agents",
+        title: "Agent Dashboard…",
+        keywords: "t3 agent status approvals questions attention child machine",
+        args: &["panel", "agents"],
+        layer: true,
+        panel: Some(crate::panel::Handler::Dashboard(|| {
+            Box::pin(crate::agents::choose())
+        })),
+        slash: slash("agents", "Follow threads by status and project", None),
+        ..NONE
+    },
+    Action {
         id: "t3_pr",
         title: "Show Pull Request",
         keywords: "t3 pr github review merge checks comments drawer",
@@ -390,6 +402,16 @@ mod tests {
         assert!(lua.contains("layer_action(\"t3_rename\", \"Rename Thread…\", { \"rename\" }"));
         assert!(lua.contains("{ \"fork\" }, \"t3 copy duplicate branch new\", { client = true })"));
         assert!(!lua.contains("steer"));
+    }
+
+    #[test]
+    fn one_dashboard_with_an_exact_legacy_alias() {
+        assert!(handles("agents"));
+        assert!(handles("visual"));
+        assert!(!handles("visual explain"));
+        assert!(!handles("visualize"));
+        assert!(!slashes().any(|(s, _)| s.name == "visual"));
+        assert!(!lua().contains("t3_visual"));
     }
 
     /// Every palette action is a tr3x command main.rs knows.

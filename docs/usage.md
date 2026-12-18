@@ -31,6 +31,7 @@ show Rex terminal panes with sample data. The Mac picker has its own layout.
 | Approve | Click **Approve**, **Always** or **Decline** over the input, or Tab to them and Enter. `a`, `s` or `d` then Enter does the same. Anything else you type is a reply. **Approve**, **Approve Always** and **Decline** in the palette do the same for the thread in front of you. When it isn't waiting, Approve and Decline answer the one ⌃⌘I goes to; Always answers only the thread you're in. |
 | Answer | Click an option, or Tab to it. A pending question also takes the input as its answer, and a number picks that option. From anywhere, **Answer…** (⌃⌘A) asks it in Rex's palette: the thread in front of you, else the next one waiting. **Answer Next…** goes through everything waiting, with Skip. |
 | Give a secret | When the agent asks for a login, token or code, Reply names it and the input is the secret: it shows as dots, and Enter gives it to T3, which keeps it out of the thread. **Decline** says no. |
+| Agent dashboard | For pane status, open the **Activity** sidebar or choose **View Activity…** in Rex on Mac. For T3 details, press Ctrl+Period, type `/agents`, choose **Agent Dashboard…** from the palette. The [live list](#agent-dashboard) groups threads first by activity and then by project. Type a machine, project, branch, model or title to filter. Enter shows details, including provider limits when available. Jump to a tab on this device, open T3 or copy a thread link. For a completed subagent, use its parent’s tab. The list keeps recent results from settled children while their parent is open. Find Thread has older threads. |
 | Another machine | `tr3x pair` finds it on your tailnet and pairs it with one confirm: through its Rex host when it's in `rex hosts` (no SSH or keys), else over SSH where `ssh <host>` already works. `tr3x pair <rex host>` names one. Otherwise, a link from T3 → Settings → Connections there works too (`tr3x pair 'https://…/pair#token=…'`). **Pair Another Machine…** in the palette does the same from any device. `tr3x envs` lists them, `tr3x env rename box studio` names one, `tr3x env forget studio` unpairs it. |
 | Machine | In a new thread, the first chip picks the machine, once there's more than one. It loads that machine's projects, models and branches; **Pair…** pairs one that isn't yet. |
 | Sessions | One **T3 Code** session for every machine, or `tr3x sessions per-machine` for a session each (**Sessions: One per Machine** in the palette). ⌃⌘I still goes to whatever needs you, on any machine. Switching opens the tabs again in their new sessions and settles nothing. |
@@ -52,6 +53,22 @@ show Rex terminal panes with sample data. The Mac picker has its own layout.
 | Palette | Apps that show server actions list them in Rex's command palette (⌘⇧P) under **T3 Code**. To give an action a key, add a line like `rex.bind("ctrl+cmd+s", "t3_settle")` to `~/.config/rex/init.lua`. |
 | Shortcuts | Shortcuts' **Run Rex Action** lists every **T3 Code** action, for Siri, a widget or a hotkey. Go to Thread That Needs You, New Thread and Find Thread… work from anywhere. The rest act on the thread in Rex's last window, and stop with "Go to a T3 thread first" when it isn't one. A Rex action takes no input, so to start a thread by voice or from a widget, use Shortcuts' **Run Command** on the host instead: `tr3x new --prompt "…"`, with **Ask for Input** or **Dictate Text** before it. It launches in the project you worked in last (`--project name` or `--folder path` to pick), with T3's defaults for it, and opens the tab. It runs on iPhone and iPad as well as the Mac, since the command runs on the host. |
 | Finder | **New T3 Thread Here** in a folder's Quick Actions (or Services menu) asks what to do, then starts a thread in the project that holds that folder, or makes the folder one. `tr3x install` adds it on a Mac; give it a key in System Settings → Keyboard → Keyboard Shortcuts → Services. |
+
+## Agent dashboard
+
+Open **Agent Dashboard…** or enter `/agents`. Requests that need an answer
+come first. Within each status, projects are alphabetical and the newest
+activity appears first in each project. A project on two machines has
+separate headings. The branch, provider and model appear as space allows.
+
+Type a few words together, like `working atlas`, to narrow the list.
+Use ↑ and ↓ or the wheel to move. Enter opens a thread’s details. Esc
+returns to your filtered list. The earlier `/visual` shortcut opens this
+same dashboard.
+
+![The terminal dashboard grouped by status and project across two machines](assets/agents.png)
+
+## Subagents
 
 Subagents show under the thread they work for, as `↳ title`, while they work or need you. A
 finished subagent's result is in its parent thread.
