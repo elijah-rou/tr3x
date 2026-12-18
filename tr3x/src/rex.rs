@@ -415,6 +415,7 @@ pub const PANE_ENV: &[&str] = &[
     "XDG_CONFIG_HOME",
     "TR3X_REX",
     "TR3X_PASSIVE",
+    "TR3X_PREVIEW",
     "TR3X_PERF",
     "TR3X_SESSION_LABEL",
 ];

@@ -34,6 +34,25 @@ its own: every message, approval and setting goes to T3.
 10. **Updates itself.** tr3x updates in the background. `/update` updates T3 on any machine and
     the Rex app on each Mac attached to it.
 
+## Keep your current TR3X and add Preview
+
+On the machine that hosts Rex, run these commands from the fork checkout.
+
+```sh
+cargo build --release --locked -p tr3x
+target/release/tr3x install --preview
+```
+
+Connected Rex clients can now choose **T3 Code** or **T3 Code · Preview**
+in the sidebar. Both show the same live T3 threads. Preview has separate
+display settings, drafts and actions. Your existing shortcuts stay with
+the regular install. Use the Reply box in the session you want.
+
+See [Preview setup and removal](docs/hosting.md#run-preview-alongside-tr3x)
+for details. For a one-off developer session, use
+[dev-restart](CONTRIBUTING.md#run-your-build-beside-an-installed-one).
+The installer below downloads the upstream release.
+
 ## Install
 
 | | |

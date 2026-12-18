@@ -2,6 +2,8 @@
 //! holds the actions and keys, and starts `tr3x sync` as Rex loads its config, so sync lives
 //! and restarts with Rex. Nothing needs sudo, and `uninstall` puts everything back.
 
+pub(crate) mod preview;
+
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};

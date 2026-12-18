@@ -38,6 +38,37 @@ then shows in the sidebar and in **Filter Hosts**.
 `rex hosts add` only saves an address; it doesn't attach the app. To check, run
 `rex -S <address> client ls` and look for the app.
 
+## Run Preview alongside TR3X
+
+Use one Preview installation on the Rex host. From a checkout of the fork,
+run `cargo build --release --locked -p tr3x`, then
+`target/release/tr3x install --preview`. Run the same two commands to update
+Preview. The regular installation keeps its own update policy.
+
+- Rex loads `tr3x_preview.lua` from `init.lua` and starts a separate sync.
+  Clients connected to this server see **T3 Code · Preview** alongside
+  **T3 Code** without installing anything locally. Adding a session leaves
+  their current selection alone.
+- The actions have a **Preview ·** prefix in clients that list server actions.
+  Global shortcuts still target the regular build. Use Reply in the
+  intended session for thread commands.
+- The two sessions use the same T3 connections. Sending, renaming, settling
+  and changing T3 settings affect the same underlying data. Opening a Preview
+  tab leaves its read status alone. Closing a Preview tab hides it in Preview
+  until the thread changes. To settle it everywhere enter `/settle` in Reply.
+- The executable is `~/.local/bin/tr3x-preview`. By default its display and tab
+  preferences live in `~/.config/tr3x-preview/settings.json` and its session map,
+  drafts, lock and log live in `~/.local/state/tr3x.preview`. With
+  `TR3X_STATE_DIR`, the pairing registry stays there and Preview appends
+  `.preview` to that directory name for its own state.
+
+Run `~/.local/bin/tr3x-preview doctor` to check the session.
+If you enabled a separate settings connection, revoke it before removing Preview.
+Run `~/.local/bin/tr3x-preview uninstall` to remove the Preview module,
+binary and sessions. This keeps its preferences and drafts, the regular
+TR3X installation and the T3 pairings. Both views can be used by anyone
+with access to your Rex account on this server.
+
 ## Other machines that run T3
 
 `tr3x pair` on the host finds them on your tailnet and pairs each (over SSH, or with one command
