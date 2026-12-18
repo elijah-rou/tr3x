@@ -41,8 +41,8 @@ export async function shortcut({ key, chat, pick }) {
   await pick("Bounded retries", false, "Copy");
 }
 
-export async function native({ run, block_id, pick }) {
-  run("send", "--submit", "-b", block_id, "/copy");
+export async function native({ submit, chat, pick }) {
+  submit(chat, "/copy");
   await pick("fn limit(n: u32) -> u32 {", false);
 }
 
@@ -79,10 +79,10 @@ export async function select({ action, pick, response, until, layers, block_id, 
 }
 
 export async function multiple(ctx) {
-  const { response, action, run, block_id, key, chat } = ctx;
+  const { response, action, submit, key, chat } = ctx;
   await response(action("copy"));
   await dismissCopyLayer(ctx);
-  run("send", "--submit", "-b", block_id, "/copy");
+  submit(chat, "/copy");
   await dismissCopyLayer(ctx);
   key(chat, "ctrl+shift+c");
   await dismissCopyLayer(ctx);
