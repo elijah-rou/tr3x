@@ -19,7 +19,7 @@ export async function shortcut({ key, chat, pick, preview }) {
   await pick("Connections", false, preview ? "Settings · Preview" : "Settings");
 }
 
-export async function native({ preview, home, action, pick, response, run, block_id, until, prompts, config, responses, changes, layers, has }) {
+export async function native({ preview, home, action, pick, response, submit, chat, until, prompts, config, responses, changes, layers, has }) {
   const name = preview ? "TR3X Preview" : "TR3X";
   const path = home + "/config/" + (preview ? "tr3x-preview" : "tr3x") + "/settings.json";
   const open = action(has("controls") ? "controls" : "settings");
@@ -27,7 +27,7 @@ export async function native({ preview, home, action, pick, response, run, block
   await pick("Thread");
   await pick("Access", false);
   await response(open);
-  run("send", "--submit", "-b", block_id, "/settings");
+  submit(chat, "/settings");
   await pick("Connections");
   await pick("Studio", false);
   const display = action("settings");
