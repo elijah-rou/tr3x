@@ -169,6 +169,10 @@ function open(...args) {
 }
 const panel = name => open("panel", name, "--thread", "studio/coast");
 const key = (pane, ...keys) => run("send-key", "-b", pane.block, ...keys);
+function submit(pane, text) {
+  run("send", "-b", pane.block, text);
+  key(pane, "enter");
+}
 function shows(pane, text) {
   const screen = () => run("capture", "--trim", "-b", pane.block);
   return until(() => screen().includes(text), () => "Missing " + text + "\n" + screen());
@@ -182,5 +186,5 @@ function clipboard({ session, block }, expected) {
 export const fixture = {
   binary, rex, socket, env, home, thread, shell, config, changes, commands,
   ranges, exchange, tickets: () => settingsTickets, unexpected,
-  message, code, prompt, diff, run, open, panel, key, shows, clipboard, until,
+  message, code, prompt, diff, run, open, panel, key, submit, shows, clipboard, until,
 };
