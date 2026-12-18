@@ -34,6 +34,22 @@ its own: every message, approval and setting goes to T3.
 10. **Updates itself.** tr3x updates in the background. `/update` updates T3 on any machine and
     the Rex app on each Mac attached to it.
 
+## Compare a development build
+
+On the Rex host, give a local build a name to run it alongside the installed
+release. For example, use `dev` for **T3 Code · Dev**.
+
+```sh
+cargo build --release --locked -p tr3x
+target/release/tr3x install --name dev
+```
+
+Both sessions show the same live T3 threads. Each keeps its own drafts,
+display settings and actions. Global shortcuts stay with the regular
+installation. See [named installs](docs/hosting.md#named-installs) for
+updates and removal, or use [dev-restart](CONTRIBUTING.md#run-your-build-beside-an-installed-one)
+for a temporary sync.
+
 ## Install
 
 | | |

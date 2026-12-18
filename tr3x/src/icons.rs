@@ -437,8 +437,12 @@ pub fn apps_from_providers(providers: &[Value]) -> BTreeMap<String, &'static str
 
 /// The real tr3x binary, through any provider link this process was started from.
 pub fn real_exe() -> PathBuf {
-    let exe = std::env::current_exe().unwrap_or_default();
-    std::fs::canonicalize(&exe).unwrap_or(exe)
+    static PATH: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        let exe = std::env::current_exe().unwrap_or_default();
+        std::fs::canonicalize(&exe).unwrap_or(exe)
+    })
+    .clone()
 }
 
 /// The file this process started from, as device and inode, so a binary swapped in by an

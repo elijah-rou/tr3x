@@ -53,6 +53,9 @@ pub enum Mode {
 }
 
 pub fn mode() -> Mode {
+    if crate::state::INSTALLATION.get().is_some() {
+        return Mode::Off;
+    }
     match crate::width::settings()
         .and_then(|s| s.get("updates").and_then(Value::as_str).map(str::to_string))
         .as_deref()
@@ -63,8 +66,16 @@ pub fn mode() -> Mode {
     }
 }
 
+pub fn manual(name: &str) -> String {
+    format!("Updates are manual. Run the new build’s tr3x install --name {name} on the Rex host.")
+}
+
 /// What `tr3x updates` takes: `auto`, `notify` or `off`, or nothing to say which it is.
 pub fn apply_mode(arg: &str) -> Result<String> {
+    if let Some(name) = crate::state::INSTALLATION.get() {
+        anyhow::ensure!(arg.trim().is_empty(), "{}", manual(name));
+        return Ok(manual(name));
+    }
     let name = |m: Mode| match m {
         Mode::Auto => "auto: tr3x installs its updates itself",
         Mode::Notify => "notify: Reply says when tr3x has an update",

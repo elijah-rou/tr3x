@@ -1,8 +1,25 @@
 -- tr3x: T3 Code in Rex. Installed by `tr3x install`, loaded from init.lua with
 -- require("tr3x"). Each action acts on the T3 thread whose window has focus.
-local TR3X = "@TR3X@"
+local TR3X = @TR3X@
+local INSTALLATION = @INSTALLATION@
+local STATE = @STATE@
 -- The Rex, T3 and state directory install found, for everything tr3x runs from here.
-local ENV = { TR3X_REX = "@REX@", T3CODE_HOME = "@T3HOME@", TR3X_STATE_DIR = "@STATE@" }
+local ENV = { TR3X_REX = @REX@, T3CODE_HOME = @T3HOME@, TR3X_STATE_DIR = @PAIRS@ }
+
+local function action_name(name)
+  if INSTALLATION then return INSTALLATION.prefix .. name:sub(4) end
+  return name
+end
+
+local function register(spec)
+  if INSTALLATION then
+    if spec.name == "t3_update" then return end
+    spec.name = action_name(spec.name)
+    spec.title = INSTALLATION.title .. " · " .. spec.title
+    spec.category = "T3 Code · " .. INSTALLATION.title
+  end
+  rex.action(spec)
+end
 
 -- Sync keeps the T3 Code session in step with T3, and starts as this file loads. A sync that's
 -- already running holds a lock, so the one each reload starts leaves at once.
@@ -98,7 +115,7 @@ end
 -- An action on the focused thread. `opts.client` passes the client that ran it, for an action
 -- that goes to a tab it makes.
 local function thread_action(name, title, args, keywords, opts)
-  rex.action{
+  register{
     name = name,
     title = title,
     category = "T3 Code",
@@ -118,7 +135,7 @@ end
 
 -- An action that asks something first: in the palette, else in a floating layer over the thread.
 local function layer_action(name, title, args, keywords)
-  rex.action{
+  register{
     name = name,
     title = title,
     category = "T3 Code",
@@ -144,32 +161,33 @@ local SNOOZE = {
   { id = "tomorrow", title = "Tomorrow", detail = "9am", icon = "clock" },
   { id = "7d", title = "1 week", icon = "clock" },
 }
-rex.action{
+ASK.t3_snooze = function(ctx)
+  if not ctx.block_id then error(NO_THREAD, 0) end
+  if not native() then error("Update Rex to choose a time here; Reply's /snooze takes one", 0) end
+  local title, failed = "Snooze Thread", nil
+  for _ = 1, 3 do
+    local choice, why = rex.ui.pick{ title = title, placeholder = "Or type a time, such as 45m or 2d",
+      confirm = "Snooze", items = SNOOZE, allow_other = true }
+    if choice == nil then
+      if unasked(why) then error("Update Rex to choose a time here; Reply's /snooze takes one", 0) end
+      return true
+    end
+    if type(choice) == "table" then choice = trim(choice.text) end
+    local r = rex.exec({ TR3X, "snooze", "--block", ctx.block_id, "--", choice }, { env = ENV, timeout = 20 })
+    if r and r.ok then return true end
+    failed = r and trim((r.stderr ~= "" and r.stderr or r.stdout):gsub("^tr3x: ", "")) or "tr3x didn't run"
+    title = "Snooze Thread: can't read “" .. choice .. "”"
+  end
+  error(failed, 0)
+end
+register{
   name = "t3_snooze",
   title = "Snooze Thread…",
   category = "T3 Code",
   keywords = "t3 later remind hide",
-  run = function(ctx)
-    if not ctx.block_id then error(NO_THREAD, 0) end
-    if not native() then error("Update Rex to choose a time here; Reply's /snooze takes one", 0) end
-    local title, failed = "Snooze Thread", nil
-    for _ = 1, 3 do
-      local choice, why = rex.ui.pick{ title = title, placeholder = "Or type a time, such as 45m or 2d",
-        confirm = "Snooze", items = SNOOZE, allow_other = true }
-      if choice == nil then
-        if unasked(why) then error("Update Rex to choose a time here; Reply's /snooze takes one", 0) end
-        return
-      end
-      if type(choice) == "table" then choice = trim(choice.text) end
-      local r = rex.exec({ TR3X, "snooze", "--block", ctx.block_id, "--", choice }, { env = ENV, timeout = 20 })
-      if r and r.ok then return end
-      failed = r and trim((r.stderr ~= "" and r.stderr or r.stdout):gsub("^tr3x: ", "")) or "tr3x didn't run"
-      title = "Snooze Thread: can't read “" .. choice .. "”"
-    end
-    error(failed, 0)
-  end,
+  run = function(ctx) ASK.t3_snooze(ctx) end,
 }
-rex.action{
+register{
   name = "t3_inbox",
   title = "Go to Thread That Needs You",
   category = "T3 Code",
@@ -186,7 +204,7 @@ rex.action{
 
 -- Answers an approval from anywhere: the focused thread's, else the thread ⌃⌘I goes to.
 local function answer_action(name, title, decision, keywords)
-  rex.action{
+  register{
     name = name,
     title = title,
     category = "T3 Code",
@@ -265,7 +283,7 @@ local NOTHING = "Nothing is waiting on you"
 
 -- The focused thread's approval or question, else the next thread's, in the palette. Where Rex
 -- can't ask there, it goes to that thread's tab instead.
-rex.action{
+register{
   name = "t3_answer",
   title = "Answer…",
   category = "T3 Code",
@@ -279,7 +297,7 @@ rex.action{
 }
 
 -- Everything waiting on you, one after another, on any machine: answer each, skip it, or stop.
-rex.action{
+register{
   name = "t3_answer_next",
   title = "Answer Next…",
   category = "T3 Code",
@@ -303,7 +321,7 @@ rex.action{
 -- From a subagent up to the thread it works for, and from a thread down to its subagent. Each
 -- goes on the screen that asked, so a phone and a Mac can be in different places.
 local function hop(name, title, command, keywords)
-  rex.action{
+  register{
     name = name,
     title = title,
     category = "T3 Code",
@@ -340,7 +358,7 @@ local function compose(args)
 end
 
 -- A new thread in the T3 Code session, from anywhere. In that session, New Tab does the same.
-rex.action{
+register{
   name = "t3_new",
   title = "New Thread",
   category = "T3 Code",
@@ -350,7 +368,7 @@ rex.action{
 
 -- A project, then where in it: its folder, a worktree it has, or a new one. The composer opens
 -- on that, for the first message.
-rex.action{
+register{
   name = "t3_project",
   title = "Open Project…",
   category = "T3 Code",
@@ -380,7 +398,7 @@ rex.action{
 -- Every thread on every machine, settled, snoozed and archived too: Enter brings one back to
 -- its tab. In the palette where Rex can ask; else in tr3x's floating list, where Option+Enter
 -- opens it in T3 (Rex keeps Cmd+Enter).
-rex.action{
+register{
   name = "t3_find",
   title = "Find Thread…",
   category = "T3 Code",
@@ -401,7 +419,7 @@ rex.action{
 }
 
 -- Undo for a tab closed by accident: the thread settled last comes back.
-rex.action{
+register{
   name = "t3_reopen_settled",
   title = "Reopen Last Settled",
   category = "T3 Code",
@@ -409,11 +427,9 @@ rex.action{
   run = function(ctx) tr3x({}, { "reopen", "--client", ctx.client_id }) end,
 }
 
--- The thread's changes, pull request, simulator, links, HTML previews and documents, or an
--- address or path typed in, beside the thread: pages in terminal-browser, the rest in Leaf.
 -- Rex opens a clicked link on the device it's clicked on and
 -- doesn't tell tr3x, so this is how a link gets to the pane.
-rex.action{
+register{
   name = "t3_browse",
   title = "Open…",
   category = "T3 Code",
@@ -438,13 +454,15 @@ rex.action{
 -- Keys for what you reach for from anywhere (⌃⌘T is bound with Fit to This Device).
 -- Everything else is in the palette under T3 Code and in Reply's `/` commands; bind any of it
 -- yourself in init.lua.
-rex.bind("ctrl+cmd+i", "t3_inbox")
-rex.bind("ctrl+cmd+n", "t3_new")
-rex.bind("ctrl+cmd+o", "t3_project")
-rex.bind("ctrl+cmd+a", "t3_answer")
-rex.bind("ctrl+cmd+[", "t3_parent")
-rex.bind("ctrl+cmd+]", "t3_child")
-rex.bind("ctrl+cmd+b", "t3_browse")
+if not INSTALLATION then
+  rex.bind("ctrl+cmd+i", "t3_inbox")
+  rex.bind("ctrl+cmd+n", "t3_new")
+  rex.bind("ctrl+cmd+o", "t3_project")
+  rex.bind("ctrl+cmd+a", "t3_answer")
+  rex.bind("ctrl+cmd+[", "t3_parent")
+  rex.bind("ctrl+cmd+]", "t3_child")
+  rex.bind("ctrl+cmd+b", "t3_browse")
+end
 
 -- The client that ran an action, from the server's list: its principal says where it is.
 local function caller(ctx)
@@ -456,7 +474,7 @@ end
 
 -- Opens T3 Code on this Mac. From a laptop or phone attached over the tailnet, opening it here
 -- would open it on the wrong screen, so the thread's title, a link that device opens, does it.
-rex.action{
+register{
   name = "t3_open",
   title = "Open Thread in T3 Code",
   category = "T3 Code",
@@ -475,7 +493,7 @@ rex.action{
 -- follow its appearance. The others show that size until one of them takes the panes back.
 -- Rex's app takes a pane only when it switches to that tab, so coming back to a device that
 -- still shows the thread leaves it sized by the last one: ⌃⌘T fixes that.
-rex.action{
+register{
   name = "t3_fit",
   title = "Fit to This Device",
   category = "T3 Code",
@@ -489,10 +507,10 @@ rex.action{
     end
   end,
 }
-rex.bind("ctrl+cmd+t", "t3_fit")
+if not INSTALLATION then rex.bind("ctrl+cmd+t", "t3_fit") end
 
 -- Pairs another machine that runs T3, in a floating window: over SSH, or with a pasted link.
-rex.action{
+register{
   name = "t3_pair",
   title = "Pair Another Machine…",
   category = "T3 Code",
@@ -508,7 +526,7 @@ rex.action{
 
 -- What's new for tr3x, T3 on each machine and the Rex apps here, in a floating window that asks
 -- before it installs anything.
-rex.action{
+register{
   name = "t3_update",
   title = "Update tr3x, T3 and Rex…",
   category = "T3 Code",
@@ -524,7 +542,7 @@ rex.action{
 
 -- One T3 Code session for every machine, or a session for each.
 local function sessions_action(name, title, split)
-  rex.action{
+  register{
     name = name,
     title = title,
     category = "T3 Code",

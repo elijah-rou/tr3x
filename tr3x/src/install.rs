@@ -2,6 +2,8 @@
 //! holds the actions and keys, and starts `tr3x sync` as Rex loads its config, so sync lives
 //! and restarts with Rex. Nothing needs sudo, and `uninstall` puts everything back.
 
+pub(crate) mod named;
+
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -25,7 +27,7 @@ pub(crate) fn home() -> PathBuf {
 }
 
 pub fn bin_path() -> PathBuf {
-    home().join(".local/bin/tr3x")
+    home().join(".local/bin").join(state::binary_name())
 }
 
 fn config_dir() -> PathBuf {
@@ -247,14 +249,34 @@ fn remove_require(dir: &Path) -> Result<()> {
 /// The Rex config tr3x adds, pointing at this binary, this Rex, this T3 and this state
 /// directory.
 pub(crate) fn lua(bin: &Path, rex: &Path) -> String {
-    LUA.replace("@TR3X@", &bin.to_string_lossy())
-        .replace("@REX@", &rex.to_string_lossy())
-        .replace(
-            "@T3HOME@",
-            &t3client::descriptor::t3_home().to_string_lossy(),
-        )
-        .replace("@STATE@", &state::dir().to_string_lossy())
-        .replace("@ACTIONS@", crate::actions::lua().trim_end())
+    let path = |p: &Path| crate::actions::quote(&p.to_string_lossy());
+    LUA.split('@')
+        .enumerate()
+        .map(|(i, part)| {
+            if i % 2 == 0 {
+                return part.to_string();
+            }
+            match part {
+                "TR3X" => path(bin),
+                "INSTALLATION" => state::INSTALLATION.get().map_or_else(
+                    || "nil".into(),
+                    |name| {
+                        format!(
+                            "{{ prefix = {}, title = {} }}",
+                            crate::actions::quote(&state::action_prefix()),
+                            crate::actions::quote(&state::title(name))
+                        )
+                    },
+                ),
+                "REX" => path(rex),
+                "T3HOME" => path(&t3client::descriptor::t3_home()),
+                "STATE" => path(&state::dir()),
+                "PAIRS" => path(&state::connections()),
+                "ACTIONS" => crate::actions::lua().trim_end().to_string(),
+                _ => panic!("Unknown Lua placeholder {part}"),
+            }
+        })
+        .collect()
 }
 
 /// Boots out and deletes the launchd agent an earlier install made. Returns whether there was
@@ -997,6 +1019,15 @@ mod tests {
         assert!(text.contains("\"/b/tr3x\"") && text.contains("\"/r/rex\""));
         assert!(text.contains("\nthread_action(\"t3_settle\", \"Settle Thread\", { \"settle\" }"));
         assert!(text.contains("\nlayer_action(\"t3_delete\""));
+    }
+
+    #[test]
+    fn lua_preserves_placeholder_text_and_quotes_in_paths() {
+        let lua = lua(
+            Path::new("/demo/@STATE@/my \"app\"/tr3x"),
+            Path::new("/bin/rex"),
+        );
+        assert!(lua.contains(r#"local TR3X = "/demo/@STATE@/my \"app\"/tr3x""#));
     }
 
     fn hint(bin: &str, path: &str, home: &str, shell: Option<&str>) -> Option<String> {
