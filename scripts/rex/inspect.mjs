@@ -15,18 +15,18 @@ export async function shortcut({ key, chat, pick }) {
   await pick("Turn diff", false, "Inspect turns");
 }
 
-export async function native({ run, block_id, pick }) {
-  run("send", "--submit", "-b", block_id, "/inspect");
+export async function native({ submit, chat, pick }) {
+  submit(chat, "/inspect");
   await pick("Turn diff", false);
 }
 
-export async function select({ action, pick, response, layers, ranges, run, block_id, session_id, request, shows, until, inspectWindow }) {
+export async function select({ action, pick, response, layers, ranges, submit, chat, block_id, session_id, request, shows, until, inspectWindow }) {
   const inspect = action("inspect");
   await pick("Turn diff", false);
   await response(inspect);
   assert.equal(layers().length, 1);
   assert.deepEqual(ranges, []);
-  run("send", "--submit", "-b", block_id, "/inspect");
+  submit(chat, "/inspect");
   const answeredAt = await pick("Turn diff");
   const selected = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing selected patch");
   const patch = { session: session_id, block: selected.block_id };

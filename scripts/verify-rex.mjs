@@ -10,7 +10,7 @@ for (const file of readdirSync(import.meta.dir + "/rex").sort()) {
 }
 assert(checks.size, "Missing Rex exercises");
 const has = name => checks.has(name);
-const { binary, rex, env, socket, run, open, shows, until, commands, unexpected } = fixture;
+const { binary, rex, env, socket, run, open, submit, shows, until, commands, unexpected } = fixture;
 
 async function exercise(server) {
   console.log("Testing " + [...checks.keys()].join(", "));
@@ -18,7 +18,7 @@ async function exercise(server) {
   await shows(chat, "Bounded retries");
   const layers = () => JSON.parse(run("block", "ls", "-s", chat.session, "--json")).blocks;
   async function slash(command) {
-    run("send", "--submit", "-b", chat.block, command);
+    submit(chat, command);
     const layer = await until(() => layers().find(b => b.block_id !== chat.block), () => "No layer for " + command);
     return { session: chat.session, block: layer.block_id };
   }
