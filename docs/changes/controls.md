@@ -8,7 +8,7 @@ appear alongside the thread actions.
 Use Forward Delete (Fn+Delete on a Mac) to delete the character after the
 cursor in Reply. Ctrl+D still deletes forward in New Thread and Rename.
 
-![Thread controls in the Rex terminal fallback](../assets/controls.png)
+![Thread controls in the native Rex picker](../assets/controls.png)
 
 ## Check in Rex
 
