@@ -4,9 +4,10 @@
 regular release on the same threads. The name determines its executable,
 session label, action names and local state.
 
-This Mac capture shows the regular install alongside one named `preview`.
+The native Rex sidebar on macOS shows the same three example threads in
+the regular install and in `dev`. The development copy is selected.
 
-![T3 Code and T3 Code · Preview together in Rex on macOS](../assets/installs.png)
+![T3 Code and T3 Code · Dev together in Rex on macOS](../assets/installs.png)
 
 ## Check in Rex
 
