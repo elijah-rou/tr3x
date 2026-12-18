@@ -45,6 +45,7 @@ show Rex terminal panes with sample data. The Mac picker has its own layout.
 | Find | **Find Thread…** in the palette lists every thread on every machine, Open, Snoozed, Settled and Archived, newest first. Typing filters. Enter brings one back to its tab, unsettling, waking or unarchiving it as needed. With a Rex app too old to ask there, it opens in a floating window instead, where ⌥Enter opens the thread in T3. |
 | Project | **Open Project…** (⌃⌘O) picks a project on any machine, then its folder, one of its worktrees, or a new worktree, and opens New Thread's composer there. Needs a Rex app that can ask in its palette (API revision 17). |
 | Fresh session | `/clear` starts the next message in a new provider session, in the same thread. Esc on the empty input keeps the current one. `/clear message` sends that message fresh. |
+| Copy | Press Ctrl+Shift+C or enter `/copy`. In a regular install, ⌃⌘Y also opens Copy. Choose the text directly or use **Expand preview…** to [search and read full messages](#copying-text). |
 | Snooze | `/snooze 1h`, `/snooze 2h`, `/snooze tomorrow`, or **Snooze Thread…** in the palette, which offers a few and takes any time typed in. The way to put a thread away without settling it. |
 | Other commands | `/steer …` `/clear` `/settle` `/unsettle` `/snooze` `/wake` `/pin` `/unpin` `/rename` `/retitle` `/fork` `/archive` `/delete` `/stop` `/force-stop` `/model` `/effort` `/mode` `/open` `/browse` `/pr` `/width` `/details` `/status`. `/` lists these with the agent's own commands and skills; typing filters, Tab or Enter completes. `$` lists only the skills, and `@` the thread's files and folders, anywhere in a message. A command the thread's machine is too old for isn't listed. |
 | Updates | tr3x checks once a day and installs its own updates; `tr3x updates notify` makes it ask first, `tr3x updates off` stops it checking. A tab picks up a new version once nothing's typed in it. When a machine's T3 is behind, Reply says `T3 update · /update`. `/update`, **Update tr3x, T3 and Rex…** in the palette, or `tr3x update` in a terminal lists what's out and installs it on Enter: the T3 Code app downloads its update and restarts to install it, asking first while threads run there (T3 picks them up again after); a machine running T3's background service updates and restarts by itself. A machine running a plain `t3 serve` is updated there. The Rex app on each Mac attached here updates last and relaunches; your tabs keep running (needs Remote Control on in Rex's settings there). `tr3x update --check` only lists. |
@@ -83,6 +84,25 @@ or works.
 | A tab for every open thread again | `tr3x tabs default` |
 
 The settings are `openTabs` and `openTabsIdle` in `~/.config/tr3x/settings.json`.
+
+## Copying text
+
+The Copy picker leads with the text itself, newest first. A person marks
+your messages, a star marks assistant replies, and the terminal and code
+icons distinguish commands from code blocks. Code blocks appear immediately
+before their original message.
+
+Choose **Expand preview…** to search entire messages and view the selection
+beside the list, or below it on a narrow screen. This view also opens when
+the native picker is unavailable. Type to jump to the matching passage.
+Move between results with ↑ and ↓. Read longer text with Page Up, Page Down,
+Home or End. Click a list entry or press Enter to copy. Esc cancels.
+
+![Expanded Copy with the full message beside the results in the terminal](assets/copy.png)
+
+Messages keep their original Markdown. Code keeps its indentation, trailing
+spaces and final newline from the Markdown parser. A single copy can be up
+to 1 MiB. For a selection already on screen, use Rex’s **Enter Copy Mode**.
 
 ## Chat width
 

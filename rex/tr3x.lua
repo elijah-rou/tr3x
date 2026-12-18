@@ -528,6 +528,10 @@ register{
   end,
 }
 
+if not PREVIEW then
+  rex.bind("ctrl+cmd+y", "t3_copy")
+end
+
 -- Keys for what you reach for from anywhere (⌃⌘T is bound with Fit to This Device).
 -- Everything else is in the palette under T3 Code and in Reply's `/` commands; bind any of it
 -- yourself in init.lua.

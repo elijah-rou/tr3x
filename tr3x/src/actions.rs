@@ -127,6 +127,18 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
+        id: "t3_copy",
+        title: "Copy from Thread…",
+        keywords: "t3 code block markdown response message command link clipboard",
+        args: &["panel", "copy"],
+        layer: true,
+        panel: Some(crate::panel::Handler::Thread(|client, state, selection| {
+            Box::pin(crate::copy::choose(client, state, selection))
+        })),
+        slash: slash("copy", "Copy code, messages, commands or a link", None),
+        ..NONE
+    },
+    Action {
         id: "t3_rename",
         title: "Rename Thread…",
         keywords: "t3 title name",

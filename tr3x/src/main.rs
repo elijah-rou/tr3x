@@ -6,6 +6,7 @@ mod ask;
 mod browse;
 mod chat;
 mod compose;
+mod copy;
 mod draft;
 mod fade;
 mod find;
