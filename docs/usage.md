@@ -98,7 +98,7 @@ the native picker is unavailable. Type to jump to the matching passage.
 Move between results with ↑ and ↓. Read longer text with Page Up, Page Down,
 Home or End. Click a list entry or press Enter to copy. Esc cancels.
 
-![Expanded Copy with the full message beside the results in the terminal](assets/copy.png)
+![Expanded Copy showing the selected Rust code below the results in Rex](assets/copy.png)
 
 Messages keep their original Markdown. Code keeps its indentation, trailing
 spaces and final newline from the Markdown parser. A single copy can be up
