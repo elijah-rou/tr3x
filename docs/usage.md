@@ -59,7 +59,7 @@ If the question is too long to fit, press **Page Up** or **Page Down**, or
 click **PgUp** or **PgDn**. You can keep reading with an option selected.
 In short panes, the model chip makes room for the question.
 
-![A wrapped question and a typed answer in the Rex terminal’s Reply pane](assets/question.png)
+![Full bike lane question, choices and a draft answer in Reply](assets/question.png)
 
 ## Tabs
 
