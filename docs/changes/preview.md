@@ -5,6 +5,8 @@ to expose **T3 Code · Preview** to clients on that server. The two sessions
 share T3 threads. Each keeps its own drafts and display preferences.
 Closing a Preview tab only hides it in Preview.
 
+![T3 Code and T3 Code · Preview together in Rex on macOS](../assets/preview.png)
+
 ## Check in Rex
 
 On a test host, save the list of sessions, Rex shortcuts and current chat
