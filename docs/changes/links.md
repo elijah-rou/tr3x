@@ -5,6 +5,8 @@ and HTML downloads for the client that owns the pane. The embedded browser
 and its installer are gone. Leaf remains available for documents, diffs,
 pull requests and simulators. [What gets sent to the device](../../SECURITY.md#opening-links-and-files).
 
+![Open in Rex with links from the current thread](../assets/open.png)
+
 ## Check in Rex
 
 Open a trusted test address with query parameters from a focused pane.
