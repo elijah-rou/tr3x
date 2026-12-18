@@ -43,6 +43,33 @@ then shows in the sidebar and in **Filter Hosts**.
 `tr3x pair` on the host finds them on your tailnet and pairs each (over SSH, or with one command
 to run there). Their threads join the host's session, labelled with the machine's name.
 
+## Allow shared T3 settings
+
+`/settings` works with the existing pairing. On a standard TR3X connection,
+shared T3 preferences are read-only. To let users of this Rex account change
+the host's shared T3 preferences, run these commands **on the Rex host**.
+
+```sh
+tr3x settings-access status
+tr3x settings-access enable
+```
+
+This creates a separate T3 session with only `settings:write` for the
+local T3 environment. The host verifies the loopback server's identity
+before use. The credential is private to the host account in
+`settings-access.json` in this installation’s state directory. The regular pairing
+and remote machines keep their existing permissions. Any client using this
+Rex account can confirm a shared change, which also appears in T3 Code.
+The menu shows a limited set of preferences. The T3 permission itself
+covers server settings generally.
+
+To remove this connection, run
+`tr3x settings-access revoke` on the host.
+The command revokes only this installation's separate session. When it
+expires, shared settings return to read-only until you enable access again.
+For a side-by-side installation, use the executable for the intended session.
+If a pairing already grants writes, these commands leave that pairing alone.
+
 ## Move the host
 
 1. **Old host:** `tr3x uninstall`. On Linux also `systemctl --user disable --now rex-server`,

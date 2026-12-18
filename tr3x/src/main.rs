@@ -34,6 +34,7 @@ mod render;
 mod reply;
 mod rex;
 mod scheme;
+mod settings;
 mod slash;
 mod state;
 mod status;
@@ -379,6 +380,11 @@ enum Command {
     },
     /// List the machines Rex follows.
     Envs,
+    #[command(about = "Manage the separate local T3 settings connection")]
+    SettingsAccess {
+        #[arg(value_enum, default_value = "status")]
+        action: settings::Access,
+    },
     /// Rename or forget a machine.
     Env {
         #[command(subcommand)]
@@ -1000,6 +1006,7 @@ async fn run(cli: Cli) -> Result<()> {
             result
         }
         Command::Envs => machines::list().await,
+        Command::SettingsAccess { action } => settings::manage(action).await,
         Command::Env { action } => match action {
             EnvAction::Rename { machine, name } => machines::rename(&machine, &name).await,
             EnvAction::Forget { machine } => machines::forget(&machine).await,

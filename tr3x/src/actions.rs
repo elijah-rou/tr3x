@@ -111,6 +111,18 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
+        id: "t3_settings",
+        title: "Settings…",
+        keywords: "t3 settings preferences defaults model provider access display width status tabs connections machines",
+        args: &["panel", "settings"],
+        layer: true,
+        panel: Some(crate::panel::Handler::Thread(|client, state, selection| {
+            Box::pin(crate::settings::choose(client, state, selection))
+        })),
+        slash: slash("settings", "Thread, T3 Code, TR3X and connections", None),
+        ..NONE
+    },
+    Action {
         id: "t3_pin",
         title: "Pin Thread",
         keywords: "t3 keep",
@@ -341,6 +353,19 @@ pub(crate) fn quote(s: &str) -> String {
 mod tests {
     use super::*;
     use std::collections::HashSet;
+
+    #[test]
+    fn settings_owns_only_the_bare_command() {
+        assert!(handles("settings"));
+        for provider_command in [
+            "settings list",
+            "settings\tset",
+            "settings.toml",
+            "settings-other",
+        ] {
+            assert!(!handles(provider_command));
+        }
+    }
 
     #[test]
     fn names_are_unique() {

@@ -71,7 +71,7 @@ fn duration_ms(text: &str) -> Option<i64> {
     n.checked_mul(unit).filter(|_| n > 0)
 }
 
-fn say_duration(ms: i64) -> String {
+pub(crate) fn say_duration(ms: i64) -> String {
     let hours = ms / HOUR;
     match hours {
         0 => format!("{}m", ms / 60_000),

@@ -229,6 +229,25 @@ local function layer_action(name, title, args, keywords)
   }
 end
 
+ASK.t3_settings = function(ctx)
+  local app = only_app(ctx)
+  if not app then return false end
+  local args = { "panel", "settings", "--items" }
+  local function same_app()
+    local current = only_app(ctx)
+    return current and current.client_id == app.client_id
+  end
+  while same_app() do
+    local data = trim(tr3x(ctx, args))
+    if data == "null" or not same_app() then return false end
+    local choice, why = rex.ui.pick(rex.json.decode(data))
+    if choice == nil then return not unasked(why) end
+    if choice == "done" then return true end
+    args = { "panel", "settings", "--choice", choice }
+  end
+  return false
+end
+
 -- The thread actions, from tr3x's list of them (actions.rs), each also a `/` command in Reply.
 @ACTIONS@
 -- Snooze for a time from a list, or one typed in: 45m, 2h, 2d.

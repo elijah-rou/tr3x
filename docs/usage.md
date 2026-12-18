@@ -34,6 +34,7 @@ show Rex terminal panes with sample data. The Mac picker has its own layout.
 | Another machine | `tr3x pair` finds it on your tailnet and pairs it with one confirm: through its Rex host when it's in `rex hosts` (no SSH or keys), else over SSH where `ssh <host>` already works. `tr3x pair <rex host>` names one. Otherwise, a link from T3 → Settings → Connections there works too (`tr3x pair 'https://…/pair#token=…'`). **Pair Another Machine…** in the palette does the same from any device. `tr3x envs` lists them, `tr3x env rename box studio` names one, `tr3x env forget studio` unpairs it. |
 | Machine | In a new thread, the first chip picks the machine, once there's more than one. It loads that machine's projects, models and branches; **Pair…** pairs one that isn't yet. |
 | Sessions | One **T3 Code** session for every machine, or `tr3x sessions per-machine` for a session each (**Sessions: One per Machine** in the palette). ⌃⌘I still goes to whatever needs you, on any machine. Switching opens the tabs again in their new sessions and settles nothing. |
+| Settings | Press Ctrl+Comma or enter `/settings`. [Choose the scope](#settings) before changing a preference. |
 | Status line | Under Reply: the model, effort and access; what's left of the context window, its tokens and how long the prompt cache lasts; then the machine, branch, pull request (what it changes and its checks) and what's left of each usage limit. Yellow at 20% left, red at 10%. `/status on` turns it on: two lines where they fit, one in a narrow pane (parts dropping from the right as it narrows). `/status off`, the default, keeps the model alone, with `ctx 14%` beside it once 20% or less of the context is left. `tr3x status` sets it from a terminal. |
 | Reply pane | `/reply pane` in Reply, or `tr3x reply pane`, gives Reply a pane of its own under the conversation, sized to fit it; `/reply inline` puts it back. Open windows change within a few seconds. Rex's iPhone app shows each pane as a window of its own, so inline suits a phone. |
 | Open in T3 | Click the thread's title at the top of the conversation. It opens T3's web app on the device you click it on, at the address T3 serves on your tailnet, or T3 Code itself when there's none. `/open` opens T3 Code on the Mac running it. |
@@ -100,6 +101,30 @@ T3's 72/46 ratio. A pane narrower than the column uses its full width.
 
 To differ from T3: `/width wide` in Reply, or `tr3x width comfortable|wide|full|N` (a number is
 a column count). `/width t3` goes back to following T3.
+
+## Settings
+
+Press Ctrl+Comma in Reply or enter `/settings`. The opening menu shows the current model, machine and access
+to shared preferences. Type to filter a list. Choose a value marked **Current**
+to go back without saving.
+
+| Choose | What it affects |
+| --- | --- |
+| **Thread** | Model, effort when supported, and access for this T3 thread. During a turn, access is locked and model or effort choices wait for the next message in this installation. |
+| **T3 Code** | Shared preferences on the named T3 server. You can review the default model for new threads, prompt suggestions, response display, auto-settle interval, worktree defaults, provider updates, wake behavior and background activity when supported. |
+| **TR3X** (or **TR3X Preview** in a side-by-side installation) | Chat width, status line, finished turns, Reply layout, idle tabs and updates for this installation. Preview updates are manual. Parked threads remain accessible from Find Thread. |
+| **Connections** | The active machine and other machines known to this installation. Open a thread on another machine to use its settings. |
+
+A shared change shows the previous and proposed values. **Cancel** is selected
+first. Choose **Apply to** followed by the machine name to save. Background
+activity also controls automatic Git fetch and provider check intervals.
+If another client changes the setting while the menu is open, reopen the menu.
+Desktop-only preferences like the T3 app theme remain in that app.
+
+If **T3 Code** says **Read only**, the host owner can
+[authorize shared changes](hosting.md#allow-shared-t3-settings).
+Thread and display controls work independently. The bare `/settings` opens
+the menu. Commands with arguments still go to the provider.
 
 ## Known limits
 
