@@ -17,6 +17,7 @@ mod install;
 mod leaf;
 mod link;
 mod machines;
+mod manage;
 mod media;
 mod menu;
 mod new;

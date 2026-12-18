@@ -70,6 +70,18 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
+        id: "t3_controls",
+        title: "Thread Controls…",
+        keywords: "t3 manage settle rename pin snooze copy fork stop model",
+        args: &["panel", "controls"],
+        layer: true,
+        panel: Some(crate::panel::Handler::Thread(|client, state, selection| {
+            Box::pin(crate::manage::choose(client, state, selection))
+        })),
+        slash: slash("controls", "Manage this thread", None),
+        ..NONE
+    },
+    Action {
         id: "t3_settle",
         title: "Settle Thread",
         keywords: "t3 done close archive inbox",

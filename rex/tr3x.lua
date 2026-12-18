@@ -202,6 +202,8 @@ ASK.t3_delete = function(ctx)
   return true
 end
 
+ASK.t3_controls = function(ctx) return pick_panel(ctx, "controls", thread_choice) end
+
 -- An action on the focused thread. `opts.client` passes the client that ran it, for an action
 -- that goes to a tab it makes.
 local function thread_action(name, title, args, keywords, opts)
