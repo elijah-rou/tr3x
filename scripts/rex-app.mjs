@@ -2,18 +2,18 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 
 export async function exerciseClient(ctx) {
-  const { chat, layers, preview, has, checks, home, thread, run, until, key, shows, commands } = ctx;
+  const { chat, layers, installation, has, checks, home, thread, run, until, key, shows, commands } = ctx;
   if (![...checks.values()].some(test => test.native || test.shortcut)) return;
   const session_id = chat.session;
   const block_id = chat.block;
   const inspectWindow = () => JSON.parse(run("session", "inspect", session_id, "--json")).windows[0];
   const window = inspectWindow();
-  if (!preview) writeFileSync(home + "/state.json", JSON.stringify({
+  if (!installation) writeFileSync(home + "/state.json", JSON.stringify({
     version: 2, groups: { "": { sessionId: session_id, windows: {
       "studio/coast": { windowId: window.window_id, label: thread.title },
     } } },
   }));
-  const prefix = preview ? "t3_preview_" : "t3_";
+  const prefix = installation ? `t3_${installation}_` : "t3_";
   const prompts = [];
   const performed = [];
   const responses = new Map();
@@ -95,14 +95,14 @@ export async function exerciseClient(ctx) {
       for (const test of checks.values()) await test.completion?.(client);
       assert.deepEqual(performed, []);
       assert.equal(commands.length, before);
-      if (!preview) console.log("Reply kept its draft and cursor through each shortcut");
+      if (!installation) console.log("Reply kept its draft and cursor through each shortcut");
     }
     await response(request("session.own_block", { session_id, block_ids: [block_id], mode: "take" }));
     for (const test of checks.values()) await test.native?.(client);
     assert.equal(layers().length, 1);
     assert.equal(commands.length, before);
-    if (preview) {
-      console.log("Preview routed the installed actions to its own session");
+    if (installation) {
+      console.log("Named actions reached the correct session");
       return;
     }
     assert.equal(before, 0);
