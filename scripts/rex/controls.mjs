@@ -23,12 +23,12 @@ export async function shortcut({ key, chat, pick }) {
   await pick("Settle thread", false, "Thread controls · Idle");
 }
 
-export async function native({ submit, pick, has, action, response, preview, chat, key }) {
+export async function native({ submit, pick, has, action, response, installation, chat, key }) {
   key(chat, "ctrl+d");
   await pick("Settle thread", false);
   submit(chat, "/controls");
   await pick(has("copy") ? "Copy…" : "Settle thread", false);
-  if (preview && has("copy")) {
+  if (installation && has("copy")) {
     const nested = action("controls");
     await pick("Copy…");
     await pick("fn limit(n: u32) -> u32 {", false);

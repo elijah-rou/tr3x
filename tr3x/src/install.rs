@@ -25,7 +25,7 @@ pub(crate) fn home() -> PathBuf {
 }
 
 pub fn bin_path() -> PathBuf {
-    home().join(".local/bin/tr3x")
+    home().join(".local/bin").join(state::binary_name())
 }
 
 fn config_dir() -> PathBuf {
@@ -256,7 +256,16 @@ pub(crate) fn lua(bin: &Path, rex: &Path) -> String {
             }
             match part {
                 "TR3X" => path(bin),
-                "PREVIEW" => state::preview().to_string(),
+                "INSTALLATION" => state::INSTALLATION.get().map_or_else(
+                    || "nil".into(),
+                    |name| {
+                        format!(
+                            "{{ prefix = {}, title = {} }}",
+                            crate::actions::quote(&state::action_prefix()),
+                            crate::actions::quote(&state::title(name))
+                        )
+                    },
+                ),
                 "REX" => path(rex),
                 "T3HOME" => path(&t3client::descriptor::t3_home()),
                 "STATE" => path(&state::dir()),
