@@ -1616,10 +1616,12 @@ fn project_item(
         .as_str()
         .filter(|t| !t.is_empty())
         .unwrap_or(id);
-    let mut subtitle = crate::chat::short_home(root);
-    if badge {
-        subtitle = format!("{subtitle} · {}", env.name());
-    }
+    let path = crate::chat::short_home(root);
+    let subtitle = [path.as_str(), if badge { env.name() } else { "" }]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ");
     let detail = recent
         .and_then(|t| t["updatedAt"].as_str())
         .and_then(t3client::inbox::parse_iso)
@@ -2020,6 +2022,18 @@ mod tests {
         assert!(folder_root("relative/path").is_err());
         assert!(folder_root(&format!("{root}/missing")).is_err());
         assert_eq!(folder_root("/"), Ok("/".to_string()));
+    }
+
+    #[test]
+    fn project_picker_keeps_the_machine_when_the_folder_is_missing() {
+        let env = machine("studio");
+        let mut project = json!({"id": "atlas", "title": "Atlas"});
+        let item = |project: &Value, badge| project_item(&env, project, None, badge, 0);
+        assert_eq!(item(&project, true)["subtitle"], "STUDIO");
+        assert_eq!(item(&project, false)["subtitle"], "");
+        project["workspaceRoot"] = json!("/demo/atlas");
+        assert_eq!(item(&project, true)["subtitle"], "/demo/atlas · STUDIO");
+        assert_eq!(item(&project, false)["subtitle"], "/demo/atlas");
     }
 
     fn machine(id: &str) -> Arc<Env> {

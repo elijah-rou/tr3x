@@ -21,6 +21,10 @@ pub enum Answer {
 /// yes-or-no question instead, with `initial` as its subject: y or Enter on Yes answers.
 pub async fn ask(title: &str, initial: &str, confirm: bool) -> Result<Answer> {
     let _scheme = crate::scheme::listen();
+    read(title, initial, confirm).await
+}
+
+pub async fn read(title: &str, initial: &str, confirm: bool) -> Result<Answer> {
     let mut editor = Editor::default();
     if !confirm {
         editor.insert(initial);

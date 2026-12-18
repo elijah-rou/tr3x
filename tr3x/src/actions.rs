@@ -18,6 +18,7 @@ pub struct Action {
     pub args: &'static [&'static str],
     /// The palette runs it in a floating layer, for an action that asks something first.
     pub layer: bool,
+    pub panel: Option<crate::panel::Handler>,
     /// It goes to a tab it makes, on the device that ran it.
     pub client: bool,
     /// Reply's `/` command.
@@ -52,13 +53,24 @@ const NONE: Action = Action {
     keywords: "",
     args: &[],
     layer: false,
+    panel: None,
     client: false,
     slash: None,
     needs: None,
 };
 
-/// In Reply's `/` order.
 pub const ALL: &[Action] = &[
+    Action {
+        id: "t3_commands",
+        title: "Search T3 Commands…",
+        keywords: "t3 search actions command palette settings inspect",
+        args: &["panel", "commands"],
+        layer: true,
+        panel: Some(crate::panel::Handler::Thread(|client, state, selection| {
+            Box::pin(crate::commands::choose(client, state, selection))
+        })),
+        ..NONE
+    },
     Action {
         slash: slash("steer", "Send into the running turn", Some("message")),
         ..NONE
@@ -275,20 +287,39 @@ pub const ALL: &[Action] = &[
     },
 ];
 
+fn ordered() -> impl Iterator<Item = &'static Action> {
+    let mut actions: Vec<_> = ALL.iter().collect();
+    actions.sort_by_key(|action| match action.slash.as_ref().map(|s| s.name) {
+        Some("steer" | "clear") => 0,
+        _ if action.panel.is_some() => 1,
+        _ => 2,
+    });
+    actions.into_iter()
+}
+
 /// The `/` commands Reply runs itself.
 pub fn slashes() -> impl Iterator<Item = (&'static Slash, Option<&'static str>)> {
-    ALL.iter()
-        .filter_map(|a| a.slash.as_ref().map(|s| (s, a.needs)))
+    ordered().filter_map(|a| a.slash.as_ref().map(|s| (s, a.needs)))
 }
 
 pub fn is_slash(name: &str) -> bool {
-    slashes().any(|(s, _)| s.name == name)
+    name == "visual" && crate::panel::View::find("agents").is_some()
+        || slashes().any(|(s, _)| s.name == name)
+}
+
+pub fn handles(line: &str) -> bool {
+    let name = line.split_whitespace().next().unwrap_or("");
+    line == "visual" && crate::panel::View::find("agents").is_some()
+        || ALL.iter().any(|action| {
+            action.slash.as_ref().is_some_and(|s| s.name == name)
+                && (action.args.first() != Some(&"panel") || line == name)
+        })
 }
 
 /// The palette's half, as Lua for `tr3x.lua`.
 pub fn lua() -> String {
     let mut out = String::new();
-    for a in ALL.iter().filter(|a| !a.id.is_empty()) {
+    for a in ordered().filter(|a| !a.id.is_empty()) {
         let args: Vec<String> = a.args.iter().map(|s| quote(s)).collect();
         out += &format!(
             "{}({}, {}, {{ {} }}, {}{})\n",
@@ -307,8 +338,14 @@ pub fn lua() -> String {
     out
 }
 
-fn quote(s: &str) -> String {
-    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+pub(crate) fn quote(s: &str) -> String {
+    format!(
+        "\"{}\"",
+        s.replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\r', "\\r")
+            .replace('\n', "\\n")
+    )
 }
 
 #[cfg(test)]
@@ -324,11 +361,35 @@ mod tests {
             assert!(a.id.is_empty() || ids.insert(a.id), "{}", a.id);
             assert!(a.id.is_empty() || a.id.starts_with("t3_"), "{}", a.id);
             assert!(a.id.is_empty() == a.args.is_empty(), "{}", a.id);
+            assert_eq!(
+                matches!(a.args, ["panel", _]),
+                a.panel.is_some(),
+                "{}",
+                a.id
+            );
             if let Some(s) = &a.slash {
                 assert!(slashes.insert(s.name), "{}", s.name);
             }
             assert!(!a.id.is_empty() || a.slash.is_some());
         }
+    }
+
+    #[test]
+    fn available_menus_follow_steer_and_clear() {
+        let names: Vec<_> = slashes().map(|(slash, _)| slash.name).collect();
+        let mut expected = vec!["steer", "clear"];
+        expected.extend(
+            ["controls", "settings", "copy", "inspect", "agents"]
+                .into_iter()
+                .filter(|name| crate::panel::View::find(name).is_some()),
+        );
+        expected.push("settle");
+        assert!(names.starts_with(&expected), "{names:?}");
+        for name in ["controls", "settings", "copy", "inspect", "agents"] {
+            assert_eq!(handles(name), crate::panel::View::find(name).is_some());
+            assert!(!handles(&format!("{name} with arguments")));
+        }
+        assert_eq!(handles("visual"), handles("agents"));
     }
 
     #[test]
@@ -347,7 +408,7 @@ mod tests {
     fn palette_args_parse() {
         use clap::CommandFactory;
         let cli = crate::Cli::command();
-        for a in ALL.iter().filter(|a| !a.id.is_empty()) {
+        for a in ordered().filter(|a| !a.id.is_empty()) {
             let argv = ["tr3x"]
                 .into_iter()
                 .chain(a.args.iter().copied())
