@@ -82,7 +82,16 @@ impl Rex {
         }
     }
 
-    async fn run(&self, args: &[&str], stdin: Option<&str>) -> Result<String> {
+    pub(crate) async fn run(&self, args: &[&str], stdin: Option<&str>) -> Result<String> {
+        self.run_with_timeout(args, stdin, 15).await
+    }
+
+    async fn run_with_timeout(
+        &self,
+        args: &[&str],
+        stdin: Option<&str>,
+        seconds: u64,
+    ) -> Result<String> {
         let bin = self.exe();
         let mut command = Command::new(&bin);
         command
@@ -99,7 +108,7 @@ impl Rex {
         let mut child = command
             .spawn()
             .with_context(|| format!("couldn't run {}", bin.display()))?;
-        let out = tokio::time::timeout(std::time::Duration::from_secs(15), async {
+        let out = tokio::time::timeout(std::time::Duration::from_secs(seconds), async {
             if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
                 pipe.write_all(text.as_bytes()).await?;
             }
@@ -108,7 +117,7 @@ impl Rex {
         .await
         .with_context(|| {
             format!(
-                "rex {} timed out after 15 seconds",
+                "rex {} timed out after {seconds} seconds",
                 args.first().unwrap_or(&"")
             )
         })??;

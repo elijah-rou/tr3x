@@ -259,11 +259,7 @@ pub async fn go_to(key: &str, client: Option<&str>) -> Result<()> {
             let kv: Vec<String> = pairs.iter().map(|(k, v)| format!("{k}={v}")).collect();
             let mut args = vec!["-C", client, "do", "session.select"];
             args.extend(kv.iter().map(String::as_str));
-            let _ = tokio::process::Command::new(&rex.bin)
-                .args(crate::rex::NO_AUTOSTART)
-                .args(&args)
-                .output()
-                .await;
+            rex.run(&args, None).await?;
             Ok(())
         }
         None => rex.client_do("session.select", &pairs).await,
