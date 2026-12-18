@@ -10,6 +10,11 @@ sidebar order, for every machine Rex is paired with. T3 runs the agents and hold
 thread's state. tr3x only follows it and sends T3 what the user does, so a fix is almost never
 "edit tr3x's state"; it's "make T3 or Rex right, and let sync catch up".
 
+Use the focused session’s Reply for shortcuts. Open a picker while drafting
+and dismiss it to resume editing. With two installations on one host, global
+shortcuts still target the regular session. See the installed build’s
+[shortcut list](../../docs/usage.md#keys-and-commands).
+
 ## Start with doctor
 
 ```sh

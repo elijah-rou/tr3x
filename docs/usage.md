@@ -4,6 +4,22 @@ Every key, command and setting. New to it? Start with [getting started](../READM
 
 ## Keys and commands
 
+Reply shortcuts work with a draft, with slash completions open and when the
+input is empty. Dismiss a menu to keep typing at the same position. Attached
+pictures stay in Reply. Shortcuts pause during secret entry.
+
+With one supported app attached and the actions for this build loaded on the
+server, supported menus use [Rex’s picker](https://www.superlogical.com/rex/docs/customize/custom-ui).
+Type to filter and press Enter to choose. On Mac, Esc clears the filter first,
+then closes the picker.
+
+Rex sends picker prompts to all connected apps. With multiple apps, tr3x
+keeps these menus in a floating terminal panel over the thread. Anyone
+viewing that session can see the panel. Older clients, long lists and servers
+without matching actions also use panels. A `rex do` action uses a picker only
+when the sole app is attached to the target session. Images in this guide
+show Rex terminal panes with sample data. The Mac picker has its own layout.
+
 | | |
 |---|---|
 | Empty session | With no open threads you get a **New Thread** tab with the keys that matter. With no projects in T3 yet, it opens on a folder to add as one. If T3 Code isn't running, the tab says so and carries on once it is. |
@@ -20,6 +36,7 @@ Every key, command and setting. New to it? Start with [getting started](../READM
 | Sessions | One **T3 Code** session for every machine, or `tr3x sessions per-machine` for a session each (**Sessions: One per Machine** in the palette). ⌃⌘I still goes to whatever needs you, on any machine. Switching opens the tabs again in their new sessions and settles nothing. |
 | Status line | Under Reply: the model, effort and access; what's left of the context window, its tokens and how long the prompt cache lasts; then the machine, branch, pull request (what it changes and its checks) and what's left of each usage limit. Yellow at 20% left, red at 10%. `/status on` turns it on: two lines where they fit, one in a narrow pane (parts dropping from the right as it narrows). `/status off`, the default, keeps the model alone, with `ctx 14%` beside it once 20% or less of the context is left. `tr3x status` sets it from a terminal. |
 | Reply pane | `/reply pane` in Reply, or `tr3x reply pane`, gives Reply a pane of its own under the conversation, sized to fit it; `/reply inline` puts it back. Open windows change within a few seconds. Rex's iPhone app shows each pane as a window of its own, so inline suits a phone. |
+| Inspect turns | Press Ctrl+Shift+I, enter `/inspect` or choose **Inspect Turns…**. Filter by command, file or turn, then click or press Enter. [See the turn picker in Rex on macOS](assets/turns.png). Scroll with the wheel, arrows or Page Up and Page Down. C copies the view. After a native selection, Esc returns to chat. In a floating panel, Esc returns to the list and a second Esc closes it. A turn diff compares saved T3 checkpoints, independent of the files on disk now. Only the current thread’s own history is shown. [See a saved diff in the terminal](assets/inspect.png). |
 | Open in T3 | Click the thread's title at the top of the conversation. It opens T3's web app on the device you click it on, at the address T3 serves on your tailnet, or T3 Code itself when there's none. `/open` opens T3 Code on the Mac running it. |
 | Another device | ⌃⌘T, or **Fit to This Device** in the palette, on the device you're using. The session's panes take its size until another device does the same. |
 | Open | With [Leaf](https://github.com/DeepanshuMishraa/leaf) installed, **Open…** (⌃⌘B) lists what the conversation touched last first: the links, HTML previews and documents (Markdown, PDF, Office, pictures) it mentions, the thread's changes (ranked by its last file edit), its pull request and a simulator. Documents, diffs, pull requests and simulators open in Leaf on the right of the window, while links and HTML previews stay in terminal-browser by default (`TR3X_BROWSER=leaf` on macOS sends web pages to Leaf too). One pane shows at a time; the last four Leaf panes keep running out of sight and come back as you left them, listed first. `/diff` and `/sim` go straight to those. |
@@ -30,10 +47,10 @@ Every key, command and setting. New to it? Start with [getting started](../READM
 | Project | **Open Project…** (⌃⌘O) picks a project on any machine, then its folder, one of its worktrees, or a new worktree, and opens New Thread's composer there. Needs a Rex app that can ask in its palette (API revision 17). |
 | Fresh session | `/clear` starts the next message in a new provider session, in the same thread. Esc on the empty input keeps the current one. `/clear message` sends that message fresh. |
 | Snooze | `/snooze 1h`, `/snooze 2h`, `/snooze tomorrow`, or **Snooze Thread…** in the palette, which offers a few and takes any time typed in. The way to put a thread away without settling it. |
-| Commands | `/steer …` `/clear` `/settle` `/unsettle` `/snooze` `/wake` `/pin` `/unpin` `/rename` `/retitle` `/fork` `/archive` `/delete` `/stop` `/force-stop` `/model` `/effort` `/mode` `/open` `/browse` `/pr` `/width` `/details` `/status`. `/` lists these with the agent's own commands and skills; typing filters, Tab or Enter completes. `$` lists only the skills, and `@` the thread's files and folders, anywhere in a message. A command the thread's machine is too old for isn't listed. |
+| Other commands | `/steer …` `/clear` `/settle` `/unsettle` `/snooze` `/wake` `/pin` `/unpin` `/rename` `/retitle` `/fork` `/archive` `/delete` `/stop` `/force-stop` `/model` `/effort` `/mode` `/open` `/browse` `/pr` `/width` `/details` `/status`. `/` lists these with the agent's own commands and skills; typing filters, Tab or Enter completes. `$` lists only the skills, and `@` the thread's files and folders, anywhere in a message. A command the thread's machine is too old for isn't listed. |
 | Updates | tr3x checks once a day and installs its own updates; `tr3x updates notify` makes it ask first, `tr3x updates off` stops it checking. A tab picks up a new version once nothing's typed in it. When a machine's T3 is behind, Reply says `T3 update · /update`. `/update`, **Update tr3x, T3 and Rex…** in the palette, or `tr3x update` in a terminal lists what's out and installs it on Enter: the T3 Code app downloads its update and restarts to install it, asking first while threads run there (T3 picks them up again after); a machine running T3's background service updates and restarts by itself. A machine running a plain `t3 serve` is updated there. The Rex app on each Mac attached here updates last and relaunches; your tabs keep running (needs Remote Control on in Rex's settings there). `tr3x update --check` only lists. |
 | Keys | ⌃⌘N new thread · ⌃⌘O open a project · ⌃⌘A answer what's waiting · ⌃⌘I go to the thread that needs you · ⌃⌘[ from a subagent to the thread it works for · ⌃⌘] from a thread to its subagent · ⌃⌘T fit the panes to this device · ⌃⌘B open a link, document, diff or simulator beside the thread |
-| Palette | Everything else is in Rex's command palette (⌘⇧P) under **T3 Code**. To give an action a key, add a line like `rex.bind("ctrl+cmd+s", "t3_settle")` to `~/.config/rex/init.lua`. |
+| Palette | Apps that show server actions list them in Rex's command palette (⌘⇧P) under **T3 Code**. To give an action a key, add a line like `rex.bind("ctrl+cmd+s", "t3_settle")` to `~/.config/rex/init.lua`. |
 | Shortcuts | Shortcuts' **Run Rex Action** lists every **T3 Code** action, for Siri, a widget or a hotkey. Go to Thread That Needs You, New Thread and Find Thread… work from anywhere. The rest act on the thread in Rex's last window, and stop with "Go to a T3 thread first" when it isn't one. A Rex action takes no input, so to start a thread by voice or from a widget, use Shortcuts' **Run Command** on the host instead: `tr3x new --prompt "…"`, with **Ask for Input** or **Dictate Text** before it. It launches in the project you worked in last (`--project name` or `--folder path` to pick), with T3's defaults for it, and opens the tab. It runs on iPhone and iPad as well as the Mac, since the command runs on the host. |
 | Finder | **New T3 Thread Here** in a folder's Quick Actions (or Services menu) asks what to do, then starts a thread in the project that holds that folder, or makes the folder one. `tr3x install` adds it on a Mac; give it a key in System Settings → Keyboard → Keyboard Shortcuts → Services. |
 
