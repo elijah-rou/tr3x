@@ -33,13 +33,17 @@ pub fn markdown_with_links(text: &str, width: usize, links: &crate::link::FileLi
     markdown_resolved(text, width, |url| links.resolve(url))
 }
 
-fn markdown_resolved(text: &str, width: usize, resolve: impl Fn(&str) -> String) -> Rendered {
-    let width = width.max(MIN_WIDTH);
+pub fn markdown_events(text: &str) -> impl Iterator<Item = Event<'_>> {
     let opts = Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
         | Options::ENABLE_FOOTNOTES;
-    let events: Vec<Event> = TextMergeStream::new(Parser::new_ext(text, opts))
+    Parser::new_ext(text, opts)
+}
+
+fn markdown_resolved(text: &str, width: usize, resolve: impl Fn(&str) -> String) -> Rendered {
+    let width = width.max(MIN_WIDTH);
+    let events: Vec<Event> = TextMergeStream::new(markdown_events(text))
         .map(|event| match event {
             Event::Start(Tag::Link {
                 link_type,
@@ -629,6 +633,29 @@ fn is_inline_end(e: &TagEnd) -> bool {
     )
 }
 
+pub fn code_source<'a>(
+    kind: CodeBlockKind<'a>,
+    events: &mut impl Iterator<Item = Event<'a>>,
+) -> (Option<String>, String) {
+    let lang = match kind {
+        CodeBlockKind::Fenced(info) => info
+            .split(|c: char| c.is_whitespace() || c == ',' || c == '{')
+            .next()
+            .filter(|s| !s.is_empty())
+            .map(clean_text),
+        CodeBlockKind::Indented => None,
+    };
+    let mut text = String::new();
+    for event in events {
+        match event {
+            Event::Text(s) => text.push_str(&s),
+            Event::End(TagEnd::CodeBlock) => break,
+            _ => {}
+        }
+    }
+    (lang, text)
+}
+
 struct Builder<'a> {
     ev: std::vec::IntoIter<Event<'a>>,
     inl: Inline,
@@ -700,22 +727,7 @@ impl<'a> Builder<'a> {
                             out.push(Block::Quote(kids));
                         }
                         Tag::CodeBlock(kind) => {
-                            let lang = match kind {
-                                CodeBlockKind::Fenced(info) => info
-                                    .split(|c: char| c.is_whitespace() || c == ',' || c == '{')
-                                    .next()
-                                    .filter(|s| !s.is_empty())
-                                    .map(clean_text),
-                                CodeBlockKind::Indented => None,
-                            };
-                            let mut text = String::new();
-                            for ev in self.ev.by_ref() {
-                                match ev {
-                                    Event::Text(s) => text.push_str(&s),
-                                    Event::End(TagEnd::CodeBlock) => break,
-                                    _ => {}
-                                }
-                            }
+                            let (lang, mut text) = code_source(kind, &mut self.ev);
                             while text.ends_with('\n') {
                                 text.pop();
                             }
