@@ -66,7 +66,7 @@ Use ↑ and ↓ or the wheel to move. Enter opens a thread’s details. Esc
 returns to your filtered list. The earlier `/visual` shortcut opens this
 same dashboard.
 
-![The terminal dashboard grouped by status and project across two machines](assets/agents.png)
+![Agent dashboard with Atlas and Marina grouped by activity](assets/agents.png)
 
 ## Subagents
 
