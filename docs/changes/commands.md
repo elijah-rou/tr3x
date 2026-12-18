@@ -9,7 +9,7 @@ Rex’s native picker also offers navigation such as **New thread** and
 an optional `t3` prefix. With several apps attached the panel stays over the
 thread. Anyone viewing the session can see it.
 
-![T3 Commands in the Rex terminal fallback](../assets/commands.png)
+![T3 Commands in Rex on macOS](../assets/commands.png)
 
 ## Check in Rex
 
