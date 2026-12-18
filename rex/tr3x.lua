@@ -223,6 +223,20 @@ local function thread_action(name, title, args, keywords, opts)
   }
 end
 
+local NAVIGATION = {
+  { "new", "New thread…", "plus" },
+  { "project", "Open project…", "folder" },
+  { "inbox", "Inbox · Go to thread that needs you", "star" },
+  { "answer", "Answer a request…", "person" },
+  { "parent", "Parent thread", "branch" },
+  { "child", "Go to subagent", "branch" },
+  { "browse", "Open links and files…", "globe" },
+}
+
+ASK.t3_commands = function(ctx)
+  return pick_panel(ctx, "commands", thread_choice, NAVIGATION)
+end
+
 -- An action that asks something first: in the palette, else in a floating layer over the thread.
 local function layer_action(name, title, args, keywords)
   register{

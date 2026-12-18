@@ -61,6 +61,17 @@ const NONE: Action = Action {
 
 pub const ALL: &[Action] = &[
     Action {
+        id: "t3_commands",
+        title: "Search T3 Commands…",
+        keywords: "t3 search actions command palette settings inspect",
+        args: &["panel", "commands"],
+        layer: true,
+        panel: Some(crate::panel::Handler::Thread(|client, state, selection| {
+            Box::pin(crate::commands::choose(client, state, selection))
+        })),
+        ..NONE
+    },
+    Action {
         slash: slash("steer", "Send into the running turn", Some("message")),
         ..NONE
     },

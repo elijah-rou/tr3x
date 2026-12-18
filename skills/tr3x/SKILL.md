@@ -36,6 +36,8 @@ curl -fsSL https://raw.githubusercontent.com/macnason/tr3x/master/install.sh | s
 `install.sh` asks about other machines on the terminal. Without one, as in an agent's shell, it
 lists them with the command for each instead, and `tr3x pair` does that part later.
 
+In Reply, Ctrl+Shift+P or Ctrl+G searches the available T3 commands.
+
 ## Commands
 
 | Command | What it does |

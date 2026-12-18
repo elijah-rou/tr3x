@@ -5,6 +5,7 @@ mod actions;
 mod ask;
 mod browse;
 mod chat;
+mod commands;
 mod compose;
 mod draft;
 mod fade;

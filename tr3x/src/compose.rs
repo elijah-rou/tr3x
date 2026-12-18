@@ -1102,7 +1102,9 @@ impl Composer {
             column,
         ));
         let (r, c) = (top + laid.cursor.0, left + PROMPT + 1 + laid.cursor.1);
-        let hint_room = width.saturating_sub(laid.cursor.1 + 1);
+        let hint_room = width
+            .saturating_sub(laid.cursor.1 + 1)
+            .min(self.cols.saturating_sub(c));
         if let Some(hint) = self.slash.hint().filter(|_| hint_room >= 4) {
             let hint = fit(hint, hint_room);
             text.push_str(&format!("\x1b[{r};{c}H{}{DIM}{hint}{RESET}", self.fill));
@@ -1117,6 +1119,22 @@ impl Composer {
                 hint_room,
             );
             text.push_str(&format!("\x1b[{r};{c}H{}{DIM}{shown}{RESET}", self.fill));
+        } else if self.editor.text.is_empty()
+            && self.images.is_empty()
+            && self.pending().is_none()
+            && self.secret().is_none()
+            && let Some(hint) = [
+                "Ctrl+Shift+P Commands   Ctrl+D Controls",
+                "Ctrl+Shift+P Commands",
+                "Ctrl+Shift+P",
+            ]
+            .into_iter()
+            .find(|hint| {
+                hint.len() < hint_room
+                    && (!hint.contains("Ctrl+D") || crate::panel::View::find("controls").is_some())
+            })
+        {
+            text.push_str(&format!("\x1b[{r};{c}H{}{DIM} {hint}{RESET}", self.fill));
         }
         // The cursor hides while a button has focus, as it does on a chip in a new thread.
         let cursor = if self.focus.is_some() { "?25l" } else { "?25h" };
@@ -2618,6 +2636,33 @@ mod tests {
         assert_eq!(b.reply.editor.string(), "first");
         assert_eq!(names(&b.reply.images.images()), ["a.png"]);
         assert!(b.reply.unsent.is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_empty_reply_shows_only_shortcuts_that_fit() {
+        let mut reply = reply_on_codex();
+        for (cols, hint) in [
+            (
+                80,
+                if crate::panel::View::find("controls").is_some() {
+                    "Ctrl+Shift+P Commands   Ctrl+D Controls"
+                } else {
+                    "Ctrl+Shift+P Commands"
+                },
+            ),
+            (32, "Ctrl+Shift+P Commands"),
+            (22, "Ctrl+Shift+P"),
+            (16, ""),
+        ] {
+            reply.cols = cols;
+            reply.column = crate::width::ChatWidth::Full.column(cols);
+            let drawn = reply.draw(1, true);
+            assert_eq!(drawn.contains("Ctrl+"), !hint.is_empty(), "{cols}");
+            assert!(
+                drawn.contains(&format!("{hint}{}", crate::chat::RESET)),
+                "{cols}"
+            );
+        }
     }
 
     #[tokio::test]
