@@ -145,6 +145,18 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
+        id: "t3_inspect",
+        title: "Inspect Turns…",
+        keywords: "t3 tools changes files patch diff output",
+        args: &["panel", "inspect"],
+        layer: true,
+        panel: Some(crate::panel::Handler::Thread(|client, state, selection| {
+            Box::pin(crate::inspect::choose(client, state, selection))
+        })),
+        slash: slash("inspect", "Review tool calls and changes by turn", None),
+        ..NONE
+    },
+    Action {
         id: "t3_fork",
         title: "Fork Thread",
         keywords: "t3 copy duplicate branch new",

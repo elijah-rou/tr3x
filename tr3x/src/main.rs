@@ -13,6 +13,7 @@ mod finder;
 mod fold;
 mod forward;
 mod icons;
+mod inspect;
 mod install;
 mod leaf;
 mod link;

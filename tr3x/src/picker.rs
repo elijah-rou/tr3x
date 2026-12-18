@@ -13,6 +13,30 @@ use crate::chat::{BOLD, DIM, RESET, fit};
 use crate::icons::{Icon, Painter};
 use crate::pick::Field;
 
+pub(crate) fn split_row(text: &str, limit: usize) -> (&str, &str) {
+    use unicode_segmentation::UnicodeSegmentation;
+    use unicode_width::UnicodeWidthStr;
+    let (mut width, mut space) = (0, 0);
+    for (i, cluster) in text.grapheme_indices(true) {
+        if cluster == "\n" || cluster == "\r\n" {
+            return text.split_at(i);
+        }
+        if cluster == " " {
+            space = i;
+        }
+        width += cluster.width();
+        if width > limit && i > 0 {
+            let end = if space > 0 && !text[..space].trim().is_empty() {
+                space
+            } else {
+                i
+            };
+            return text.split_at(end);
+        }
+    }
+    (text, "")
+}
+
 pub const INVERSE: &str = "\x1b[7m";
 
 #[derive(Clone, Debug, Default)]

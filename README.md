@@ -64,6 +64,7 @@ automatic updates. From a clone, `sh install.sh` builds with cargo instead.
 | Start a thread | ⌘T in the session, or ⌃⌘N anywhere. The chips pick project, model and worktree. ⌃⌘O picks a project and worktree first. |
 | Reply | Type under the conversation, Enter. `/` lists commands and the agent's skills, `$` its skills, `@` files. |
 | Answer an approval | Click **Approve**, **Always** or **Decline**, or type `a`, `s` or `d`. |
+| Inspect a turn | Press Ctrl+Shift+I or enter `/inspect` to see tool calls, results and saved changes. |
 | Open a link or preview | ⌃⌘B picks from the thread's links and previews, newest first. `/browse localhost:3000` opens an address. |
 | Jump to what needs you | ⌃⌘I, on any machine. |
 | Settle a thread | Close its tab. **Find Thread…** (⌘⇧P) brings it back. |
