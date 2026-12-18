@@ -1555,8 +1555,6 @@ impl Composer {
                     let _ = tx.send(done);
                 });
             }
-            // The address or path given, else the thread's newest link, HTML preview or
-            // document, beside the thread: in Leaf, else terminal-browser.
             "browse" => {
                 let newest = || {
                     let state = self.state.as_ref()?;
