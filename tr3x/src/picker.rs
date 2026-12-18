@@ -38,6 +38,21 @@ pub(crate) fn split_row(text: &str, limit: usize) -> (&str, &str) {
     (text, "")
 }
 
+pub(crate) fn wrapped_lines(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for mut line in t3client::transcript::plain(&text.replace('\t', "    ")).lines() {
+        loop {
+            let (head, tail) = split_row(line, width);
+            lines.push(head.to_string());
+            line = tail.trim_start_matches(' ');
+            if line.is_empty() {
+                break;
+            }
+        }
+    }
+    lines
+}
+
 #[derive(Clone, Debug, Default)]
 pub enum Trailing {
     #[default]
