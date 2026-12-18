@@ -3094,16 +3094,24 @@ mod tests {
         reply.column = crate::width::ChatWidth::Full.column(reply.cols);
         reply.editor.insert("green");
         reply.key(KeyCode::Tab.into());
+        let left = reply.column.0;
+        let fill_start = format!("\x1b[{left}G");
         let mut words = Vec::new();
         for _ in 0..question.len() {
             let view = reply.layout();
             assert!(view.rows.len() < reply.rows);
+            for row in &view.rows {
+                let start = if row.starts_with(&fill_start) {
+                    left - 1
+                } else {
+                    left
+                };
+                let line = crate::render::strip_ansi(row);
+                let end = start + unicode_width::UnicodeWidthStr::width(line.as_str());
+                assert!(end <= reply.cols, "row reaches column {end}: {row:?}");
+            }
             let text = crate::render::strip_ansi(&view.rows.join("\n"));
             let (prompt, options) = text.split_once("PgUp").unwrap();
-            assert!(
-                text.lines()
-                    .all(|line| unicode_width::UnicodeWidthStr::width(line) + 2 <= reply.cols)
-            );
             words.extend(prompt.split_whitespace().skip(1).map(str::to_string));
             assert!(options.contains("2 Blue") && options.contains("› green"));
             if words.last().is_some_and(|word| word == "lanes?") {
