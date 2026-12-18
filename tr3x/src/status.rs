@@ -155,7 +155,7 @@ pub struct PullRequest {
     pub number: u64,
     pub url: String,
     /// `open`, `merged` or `closed`.
-    pub state: String,
+    pub state: Option<String>,
     pub draft: bool,
     pub additions: Option<u64>,
     pub deletions: Option<u64>,
@@ -164,19 +164,12 @@ pub struct PullRequest {
 
 /// The pull request to show: the newest open one the thread links, else its newest.
 pub fn pull_request(thread: &Value) -> Option<PullRequest> {
-    let prs: Vec<&Value> = thread["pullRequests"].as_array()?.iter().collect();
-    let newest = |open: bool| {
-        prs.iter()
-            .filter(|p| !open || p["snapshot"]["state"].as_str().unwrap_or("open") == "open")
-            .max_by_key(|p| p["linkedAt"].as_str().unwrap_or_default().to_string())
-            .copied()
-    };
-    let pr = newest(true).or_else(|| newest(false))?;
+    let pr = crate::pr::linked(thread)?;
     let snapshot = &pr["snapshot"];
     Some(PullRequest {
         number: pr["number"].as_u64()?,
         url: pr["url"].as_str()?.to_string(),
-        state: snapshot["state"].as_str().unwrap_or("open").to_string(),
+        state: snapshot["state"].as_str().map(str::to_owned),
         draft: snapshot["isDraft"].as_bool().unwrap_or(false),
         additions: snapshot["additions"].as_u64(),
         deletions: snapshot["deletions"].as_u64(),
@@ -387,9 +380,9 @@ fn pr_part(pr: &PullRequest, stats: bool, keep: u8, ink: &Ink) -> Part {
     let label = format!("PR #{}", pr.number);
     let mut text = format!("{BLUE}{}{RESET}", crate::link::osc8(&pr.url, &label));
     let mut plain = label;
-    let state = match pr.state.as_str() {
-        "merged" => Some(("merged", MAGENTA)),
-        "closed" => Some(("closed", ink.secondary.as_str())),
+    let state = match pr.state.as_deref() {
+        Some("merged") => Some(("merged", MAGENTA)),
+        Some("closed") => Some(("closed", ink.secondary.as_str())),
         _ if pr.draft => Some(("draft", ink.secondary.as_str())),
         _ => None,
     };
@@ -402,7 +395,7 @@ fn pr_part(pr: &PullRequest, stats: bool, keep: u8, ink: &Ink) -> Part {
         text.push_str(&format!(" {success}+{a}{RESET} {danger}−{d}{RESET}"));
         plain.push_str(&format!(" +{a} −{d}"));
     }
-    if pr.state == "open"
+    if pr.state.as_deref() == Some("open")
         && let Some(c) = pr.checks
     {
         let (t, p) = checks(c, stats, ink);
@@ -760,7 +753,7 @@ mod tests {
             pr: Some(PullRequest {
                 number: 31,
                 url: "https://github.com/macnason/tr3x/pull/31".into(),
-                state: "open".into(),
+                state: Some("open".into()),
                 draft: false,
                 additions: Some(154),
                 deletions: Some(8),
