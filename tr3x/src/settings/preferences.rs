@@ -6,12 +6,15 @@ use crate::picker::Settings;
 use crate::{reply, state, status, tabs, update, width};
 
 fn labels(items: Vec<crate::picker::Item>) -> Vec<(Value, String)> {
+    let multiple_providers = items
+        .windows(2)
+        .any(|pair| pair[0].section != pair[1].section);
     items
         .into_iter()
         .map(|i| {
             let label = match i.section {
-                Some(name) => format!("{} · {name}", i.label),
-                None => i.label,
+                Some(name) if multiple_providers => format!("{} · {name}", i.label),
+                _ => i.label,
             };
             (Value::String(i.id), clean(&label))
         })

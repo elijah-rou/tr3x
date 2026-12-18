@@ -4,96 +4,85 @@ use t3client::env::Env;
 use t3client::inbox::{self, Capabilities};
 use t3client::projection::{ShellState, ThreadState};
 
-use crate::chat::one_line;
-use crate::picker::{Item, Menu, Settings};
+use crate::chat::{fit, one_line};
+use crate::picker::{Item, Menu, Settings, Trailing};
 use crate::prompt::{self, Answer};
 use crate::rex::Rex;
 use crate::t3::{self, Lifecycle};
 use crate::{panel, status};
 
-fn actions(thread: &Value, busy: bool, caps: Capabilities) -> Vec<Item> {
+fn actions(thread: &Value, busy: bool, caps: Capabilities, model: &str) -> Vec<Item> {
+    use Trailing::{Empty, Shortcut};
     let mut rows = Vec::new();
-    let mut add = |section: &str, id: &str, label: &str, detail: &str| {
+    let mut add = |id: &str, label: &str, detail: &str, trailing| {
         let mut row = Item::new(id, label);
-        row.section = Some(section.into());
-        row.detail = one_line(detail);
+        row.detail = detail.into();
+        row.trailing = trailing;
         rows.push(row);
     };
-    add(
-        "Thread",
-        "copy",
-        "Copy…",
-        "Code, messages, commands or link",
-    );
-    add(
-        "Thread",
-        "inspect",
-        "Inspect turns…",
-        "Tool output and changes",
-    );
+    add("copy", "Copy…", "", Shortcut("Ctrl+Shift+C"));
+    add("inspect", "Inspect turns…", "", Shortcut("Ctrl+Shift+I"));
     if caps.settlement {
         if thread["settledOverride"] == "settled" {
-            add("Thread", "unsettle", "Reopen thread", "Move to inbox");
+            add("unsettle", "Reopen thread", "Move to inbox", Empty);
         } else if !busy {
-            add(
-                "Thread",
-                "settle",
-                "Settle thread",
-                "Reopen from Find Thread",
-            );
+            add("settle", "Settle thread", "Reopen via Find", Empty);
         }
     }
     if caps.snooze {
         if inbox::effective_snoozed(thread, t3::now_ms()) {
-            add("Thread", "wake", "Wake thread", "");
+            add("wake", "Wake thread", "", Empty);
         } else {
-            add("Thread", "snooze", "Snooze…", "Return later");
+            add("snooze", "Snooze…", "", Empty);
         }
     }
     if thread["pinnedAt"].is_null() {
-        add("Thread", "pin", "Pin thread", "");
+        add("pin", "Pin thread", "", Empty);
     } else {
-        add("Thread", "unpin", "Unpin thread", "");
+        add("unpin", "Unpin thread", "", Empty);
     }
-    add("Thread", "rename", "Rename…", "");
-    add("Thread", "fork", "Fork thread", "Continue in a new tab");
-    add(
-        "Workspace",
-        "model",
-        "Change model…",
-        "Model, effort and access",
-    );
-    add(
-        "Workspace",
-        "settings",
-        "Settings…",
-        "Thread, T3 Code, TR3X and connections",
-    );
-    add(
-        "Workspace",
-        "agents",
-        "Agent dashboard…",
-        "By status and project",
-    );
-    add("Workspace", "open", "Open in T3 Code", "");
-    add("Workspace", "link", "Copy thread link", "");
+    add("rename", "Rename…", "", Empty);
+    add("fork", "Fork thread", "Opens a new tab", Empty);
+    let model = one_line(model);
+    let current = if model.is_empty() {
+        Empty
+    } else {
+        Trailing::Value(fit(&model, 24))
+    };
+    add("model", "Change model…", "", current);
+    add("settings", "Settings…", "", Shortcut("Ctrl+,"));
+    add("agents", "Agent dashboard…", "", Shortcut("Ctrl+."));
+    add("open", "Open in T3 Code", "", Empty);
+    add("link", "Copy thread link", "", Empty);
     if let Some(pr) = status::pull_request(thread) {
-        add(
-            "Workspace",
-            "pr",
-            "Show pull request",
-            &format!("#{} · {}", pr.number, pr.state),
-        );
+        let state = match pr.state.as_deref() {
+            Some("open") if pr.draft => "Draft",
+            Some("open") => "Open",
+            Some("merged") => "Merged",
+            Some("closed") => "Closed",
+            _ => "",
+        };
+        let mut label = format!("#{}", pr.number);
+        if !state.is_empty() {
+            label.push_str(&format!(" · {state}"));
+        }
+        add("pr", "Show pull request", "", Trailing::Value(label));
     }
     if busy {
-        add("Running", "stop", "Stop thread…", "Stop before settling");
+        add("stop", "Stop thread…", "All active tasks", Empty);
     } else {
-        add("Organize", "archive", "Archive…", "Hide in T3 Code and Rex");
+        add("archive", "Archive…", "Hide in T3 & Rex", Empty);
     }
     rows
 }
 
-fn details(state: &ThreadState, shell: &ShellState, thread: &Value, config: &Value) -> Vec<String> {
+fn details(
+    state: &ThreadState,
+    shell: &ShellState,
+    thread: &Value,
+    config: &Value,
+    settings: &Settings,
+) -> Vec<String> {
     let project = inbox::project_title(
         Some(shell),
         thread["projectId"].as_str().unwrap_or_default(),
@@ -102,18 +91,22 @@ fn details(state: &ThreadState, shell: &ShellState, thread: &Value, config: &Val
     if let Some(branch) = thread["branch"].as_str() {
         location.push_str(&format!(" · {branch}"));
     }
-    let mut model = Settings::of_thread(config, state.thread()).summary(config, 64);
+    let mut info = settings
+        .effort_label(config)
+        .into_iter()
+        .chain([settings.mode_label()])
+        .collect::<Vec<_>>();
     if let Some(ctx) = status::context(&state.projection) {
         let text = ctx
             .left()
             .map(|n| format!("{n}% context left"))
             .unwrap_or_else(|| format!("{} tokens used", status::tokens(ctx.used)));
-        model.push_str(&format!(" · {text}"));
+        info.push(text);
     }
     let mut lines = vec![
         one_line(thread["title"].as_str().unwrap_or("Untitled")),
         location,
-        model,
+        info.join(" · "),
     ];
     let children: Vec<_> = shell
         .threads
@@ -161,7 +154,9 @@ async fn snooze() -> Result<Option<Lifecycle>> {
 }
 
 fn commands(mut rows: Vec<Item>) -> Vec<Item> {
-    rows.push(Item::new("controls", "Thread controls…"));
+    let mut controls = Item::new("controls", "Thread controls…");
+    controls.trailing = Trailing::Shortcut("Ctrl+D");
+    rows.push(controls);
     rows.push(Item::new("find", "Find thread…"));
     rows.sort_by_key(|row| match row.id.as_str() {
         "settings" => 0,
@@ -173,24 +168,22 @@ fn commands(mut rows: Vec<Item>) -> Vec<Item> {
         _ => 6,
     });
     for row in &mut rows {
-        let (name, icon, shortcut) = match row.id.as_str() {
-            "settings" => ("Settings…", "gear", Some("Ctrl+,")),
-            "agents" => ("Agents dashboard…", "folder", Some("Ctrl+.")),
-            "inspect" => ("Inspect turns…", "code", Some("Ctrl+Shift+I")),
-            "copy" => ("Copy…", "document", Some("Ctrl+Shift+C")),
-            "find" => ("Find thread…", "folder", None),
-            "model" => ("Model, effort and access…", "star", None),
-            "snooze" => ("Snooze thread…", "clock", None),
-            "controls" => ("Thread controls…", "terminal", Some("Ctrl+D")),
-            "open" | "link" => (row.label.as_str(), "link", None),
-            "pr" | "fork" => (row.label.as_str(), "branch", None),
-            _ => (row.label.as_str(), "tag", None),
+        let (name, icon) = match row.id.as_str() {
+            "settings" => ("Settings…", "gear"),
+            "agents" => ("Agents dashboard…", "folder"),
+            "inspect" => ("Inspect turns…", "code"),
+            "copy" => ("Copy…", "document"),
+            "find" => ("Find thread…", "folder"),
+            "model" => ("Model, effort and access…", "star"),
+            "snooze" => ("Snooze thread…", "clock"),
+            "controls" => ("Thread controls…", "terminal"),
+            "open" | "link" => (row.label.as_str(), "link"),
+            "pr" | "fork" => (row.label.as_str(), "branch"),
+            _ => (row.label.as_str(), "tag"),
         };
         row.label = format!("T3 {name}");
         row.detail.clear();
-        row.section = None;
         row.rex_icon = Some(icon);
-        row.shortcut = shortcut;
     }
     rows
 }
@@ -212,20 +205,22 @@ pub async fn choose(
     let busy = run.is_some()
         || inbox::pending_kind(thread).is_some()
         || !state.pending_requests().is_empty();
-    let rows = actions(thread, busy, t3::capabilities(client));
+    let live = Settings::of_thread(&config, state.thread());
+    let settings = crate::settings::for_reply(&key, &config, &live);
+    let rows = actions(
+        thread,
+        busy,
+        t3::capabilities(client),
+        &settings.model_label(&config),
+    );
     let block = || std::env::var("REX_BLOCK").context("Open this thread in Rex first");
     let mut choice = None;
     if search {
         let mut menu = Menu::new(commands(rows.clone()), None);
+        menu.hide_prefix = "T3 ";
         menu.fuzzy = true;
         let Some(at) = selection
-            .select(
-                "T3 Commands",
-                &["Search T3 commands"],
-                &mut menu,
-                "Open",
-                |_| (&key, run),
-            )
+            .select("T3 Commands", &[], &mut menu, "Open", |_| (&key, run))
             .await?
         else {
             return Ok(());
@@ -243,7 +238,7 @@ pub async fn choose(
             "Idle"
         });
         let heading = format!("Thread controls · {status}");
-        let lines = details(state, &shell, thread, &config);
+        let lines = details(state, &shell, thread, &config, &settings);
         let summary: Vec<_> = lines.iter().map(String::as_str).collect();
         let mut menu = Menu::new(rows, None);
         let local = panel::Selection::default();
@@ -346,7 +341,7 @@ mod tests {
             snooze: true,
         };
         let ids = |t: &Value, busy, caps| {
-            actions(t, busy, caps)
+            actions(t, busy, caps, "Fast")
                 .into_iter()
                 .map(|i| i.id)
                 .collect::<Vec<_>>()
@@ -370,12 +365,45 @@ mod tests {
     }
 
     #[test]
+    fn pull_request_status_is_shown_only_for_linked_requests() {
+        let status = |thread: &Value| {
+            actions(thread, false, Capabilities::default(), "")
+                .into_iter()
+                .find(|row| row.id == "pr")
+                .map(|row| row.trailing.text().to_owned())
+        };
+        assert_eq!(status(&json!({})), None);
+        let mut thread = json!({"pullRequests": [
+            {"number": 7, "url": "https://example.invalid/pull/7", "linkedAt": "2026-12-17"}
+        ]});
+        assert_eq!(status(&thread).as_deref(), Some("#7"));
+        thread["pullRequests"].as_array_mut().unwrap().push(json!({
+            "number": 6, "url": "https://example.invalid/pull/6", "linkedAt": "2026-12-16",
+            "snapshot": {"state": "open"}
+        }));
+        assert_eq!(status(&thread).as_deref(), Some("#6 · Open"));
+        for (state, draft, label) in [
+            ("open", false, "#42 · Open"),
+            ("open", true, "#42 · Draft"),
+            ("merged", false, "#42 · Merged"),
+            ("closed", true, "#42 · Closed"),
+            ("other", false, "#42"),
+        ] {
+            let thread = json!({"pullRequests": [{
+                "number": 42, "url": "https://example.invalid/pull/42",
+                "snapshot": {"state": state, "isDraft": draft}
+            }]});
+            assert_eq!(status(&thread).as_deref(), Some(label));
+        }
+    }
+
+    #[test]
     fn command_search_respects_activity_and_exposes_one_dashboard() {
         let caps = Capabilities {
             settlement: true,
             snooze: true,
         };
-        let mut menu = Menu::new(commands(actions(&json!({}), true, caps)), None);
+        let mut menu = Menu::new(commands(actions(&json!({}), true, caps, "Fast")), None);
         menu.fuzzy = true;
         for (query, id) in [
             ("t3 settings", "settings"),

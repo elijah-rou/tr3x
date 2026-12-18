@@ -20,6 +20,7 @@ const thread = {
   modelSelection: { instanceId: "codex", model: "test" },
   runtimeMode: "approval-required", interactionMode: "default",
   status: "completed", latestRunId: "r", createdAt: now, updatedAt: now,
+  pullRequests: [{ number: 42, url: "https://example.invalid/retry/pull/42", linkedAt: now, snapshot: { state: "open" } }],
   latestRunStartedAt: now, latestRunCompletedAt: now,
 };
 const shell = {
@@ -41,7 +42,7 @@ const snapshot = {
   },
 };
 const config = {
-  providers: [{ instanceId: "codex", driver: "codex", status: "ready", models: [{ slug: "test" }] }],
+  providers: [{ instanceId: "codex", driver: "codex", status: "ready", models: [{ slug: "test" }, { slug: "fast", name: "Fast" }] }],
   settings: {
     promptSuggestionsEnabled: true, responseStreamingMode: "paragraph", defaultModelSelection: null,
     sidebarAutoSettleAfterDays: 7, enableProviderUpdateChecks: true, privateField: "never-in-a-picker",
@@ -212,6 +213,33 @@ async function palette(chat, layers, preview = false) {
     assert(!JSON.stringify(prompt).includes("never-in-a-picker"));
     assert(!JSON.stringify(prompt).includes("unsentdraft"));
     if (expectedTitle) assert.equal(prompt.title, expectedTitle);
+    if (prompt.title.startsWith("Thread controls · ")) {
+      const details = Object.fromEntries(prompt.items.map(row => [row.title, row.detail]));
+      assert.deepEqual(Object.entries(details).filter(([, text]) => text), [
+        ["Copy…", "Ctrl+Shift+C"], ["Inspect turns…", "Ctrl+Shift+I"],
+        ["Change model…", "test"], ["Settings…", "Ctrl+,"],
+        ["Agent dashboard…", "Ctrl+."], ["Show pull request", "#42 · Open"],
+      ]);
+      assert(prompt.items.every(row => !row.subtitle || row.subtitle !== row.detail));
+      assert.equal(prompt.items.find(row => row.title === "Show pull request").subtitle, undefined);
+      assert(prompt.placeholder.includes("Atlas") && prompt.placeholder.includes("feature"));
+    }
+    if (prompt.title === "Inspect turns") {
+      const diff = prompt.items.find(row => row.title === "Turn diff");
+      assert.equal(diff.detail, "Checkpoint 0 → 1");
+      assert.equal(diff.subtitle, undefined);
+      assert.equal(prompt.items.find(row => row.title === "cargo test --lib")?.detail, "Turn 1");
+    }
+    if (prompt.title === "Prompt suggestions" && prompt.items.some(row => row.title === "Off")) {
+      assert(prompt.placeholder.includes("Review"));
+      assert.equal(prompt.items.filter(row => row.detail === "Current").length, 1);
+      assert(prompt.items.every(row => row.subtitle === undefined));
+    }
+    if (prompt.title === "Connections") {
+      const current = prompt.items.find(row => row.title === "Studio");
+      assert.equal(current.detail, "Current");
+      assert.equal(current.subtitle, undefined);
+    }
     if (prompt.title === "Copy") {
       assert(!/Messages · Markdown|Code blocks|Commands/.test(JSON.stringify(prompt.items)));
       const icons = Object.fromEntries(prompt.items.map(item => [item.title, item.icon]));
@@ -223,14 +251,15 @@ async function palette(chat, layers, preview = false) {
       assert.equal(icons["Expand preview…"], "document");
     }
     if (prompt.title === "T3 Commands") {
-      assert.equal(prompt.placeholder, "Search T3 commands");
+      assert.equal(prompt.placeholder, "Type to filter");
       assert(prompt.items.every(item => item.title.startsWith("T3 ")));
       assert(prompt.items.some(item => item.title === "T3 New thread…"));
       assert(!prompt.items.some(item => /Visual|Delete|Quit|Approve Always/.test(item.title)));
       for (const [title, detail] of [
         ["T3 Settings…", "Ctrl+,"], ["T3 Inspect turns…", "Ctrl+Shift+I"],
         ["T3 Copy…", "Ctrl+Shift+C"], ["T3 Agents dashboard…", "Ctrl+."],
-        ["T3 Thread controls…", "Ctrl+D"],
+        ["T3 Thread controls…", "Ctrl+D"], ["T3 Show pull request", "#42 · Open"],
+        ["T3 Model, effort and access…", "test"],
       ]) {
         assert.equal(prompt.items.find(item => item.title === title)?.detail, detail, title);
       }
@@ -280,6 +309,8 @@ async function palette(chat, layers, preview = false) {
       await pick("Off");
       await until(() => prompts.length, () => "Missing confirmation");
       assert.deepEqual(prompts[0].prompt.items.map(i => i.title), ["Cancel", "Apply to Studio"]);
+      assert.equal(prompts[0].prompt.placeholder, "Affects everyone using this T3 server");
+      assert.equal(prompts[0].prompt.items[0].subtitle, undefined);
       assert.equal(prompts[0].prompt.items[1].subtitle, "On → Off");
       return id;
     };
@@ -509,7 +540,8 @@ async function palette(chat, layers, preview = false) {
       key(chat, ..."unsentdraft", "left", "left", "ctrl+shift+p");
       const search = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing private command search");
       const fallback = { session: session_id, block: search.block_id };
-      await shows(fallback, "T3 Inspect turns");
+      await shows(fallback, "Inspect turns");
+      assert(!run("capture", "--trim", "-b", fallback.block).includes("T3 Inspect turns"));
       await shows(fallback, "Ctrl+Shift+I");
       key(fallback, ..."t3", "space", ..."settings", "enter");
       await shows(fallback, "Connections");
@@ -518,7 +550,7 @@ async function palette(chat, layers, preview = false) {
       key(chat, "ctrl+shift+p");
       const second = await until(() => layers().find(b => b.block_id !== block_id), () => "Missing second command search");
       const inspectPanel = { session: session_id, block: second.block_id };
-      await shows(inspectPanel, "T3 Inspect turns");
+      await shows(inspectPanel, "Inspect turns");
       key(inspectPanel, ..."t3", "space", ..."inspect", "enter");
       await shows(inspectPanel, "Turn diff");
       key(inspectPanel, "esc");
@@ -583,6 +615,11 @@ async function exercise() {
   const layer = await until(() => layers().find(b => b.block_id !== chat.block), () => "Ctrl+D did not open controls");
   const menu = { session: chat.session, block: layer.block_id };
   await shows(menu, "Settle thread");
+  const controlsText = run("capture", "--trim", "-b", menu.block);
+  assert.match(controlsText, /Copy…\s+Ctrl\+Shift\+C/);
+  assert.match(controlsText, /Change model…\s+test/);
+  assert.match(controlsText, /Show pull request\s+#42 · Open/);
+  assert.doesNotMatch(controlsText, /^\s*(Thread|Workspace|Organize|Running)\s*$/m);
   key(menu, ..."archive", "enter");
   await shows(menu, "Cancel");
   key(menu, "enter");
@@ -590,8 +627,13 @@ async function exercise() {
   assert.equal(commands.length, 1);
   console.log("Ctrl+D opened controls and cancelling Archive left the thread alone");
 
+  const held = home + "/drafts/studio_coast.json";
+  mkdirSync(home + "/drafts", { recursive: true });
+  writeFileSync(held, JSON.stringify({ model: "codex/fast", effort: null }), { flag: "wx" });
   const controls = panel("controls");
   await shows(controls, "Settle thread");
+  assert.match(run("capture", "--trim", "-b", controls.block), /Change model…\s+Fast/);
+  rmSync(held);
   key(controls, ..."settle", "enter");
   await until(() => commands.length === 2, () => "No second settle command");
   assert.equal(commands[1].type, "thread.settle");

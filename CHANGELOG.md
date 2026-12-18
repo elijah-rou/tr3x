@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Press **Ctrl+Shift+P** or **Ctrl+G** in Reply to search T3 Code commands only. Use **Ctrl+Comma** for Settings, **Ctrl+Shift+I** for Inspect, **Ctrl+Shift+C** for Copy and **Ctrl+Period** for the dashboard.
-- Press **Ctrl+D** for thread controls anywhere in a draft. The shortcuts preserve text, pictures and cursor position. Use Forward Delete in Reply to remove the next character.
+- Press **Ctrl+D** for thread controls anywhere in a draft. Each row shows its shortcut, selected model or linked pull request when available. The shortcuts preserve text, pictures and cursor position. Use Forward Delete in Reply to remove the next character.
 - Copy messages, fenced blocks and commands from the original text. **Expand preview…** searches the full text. Inspect shows tool output and saved turn diffs.
 - Follow threads in one terminal dashboard grouped by status and project. Open hands web links to Rex. The embedded terminal-browser integration and its installer have been removed.
 - Run **T3 Code · Preview** alongside a regular installation with `tr3x install --preview`. Local display preferences are separate. T3 preferences are shared on the selected machine and require write access to change.

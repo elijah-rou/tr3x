@@ -33,6 +33,10 @@ started running. Ctrl+Shift+P searches T3 commands even when the app
 advertises Rex actions. The check opens Settings, Inspect and Agents,
 verifies the shortcut hints and tries the direct keys with a draft and the
 cursor mid-word. It also opens search while slash completions are visible.
+In Controls, the check looks for the selected model, linked pull request and
+shortcuts, including a model held for the next message. It checks that
+command text leads the Inspect row and that Settings marks the current
+value once.
 In Preview, command search opens a new tab and asks the same app to select it.
 Open must send a URL to the client owning the pane. The check reproduces the
 Mac app returning focus to Reply 230 ms after a picker choice, then sends Esc through Rex to
@@ -64,6 +68,11 @@ and that Cmd+Shift+P still opens Rex’s palette. Try Ctrl+G, Ctrl+Comma,
 Ctrl+Shift+I, Ctrl+Shift+C, Ctrl+Period and Ctrl+D. Dismiss each view without
 taking an action. Type `z` and check for `drazft` in Reply. Clear the draft,
 open Ctrl+D again, then try `/copy`, `/controls`, `/settings` and `/inspect`.
+In Controls check that the right column has only shortcuts, the selected
+model and any linked pull request. Check that shortcut hints stay whole in
+a narrow panel. In Inspect, look for the command or file first and the turn
+number on the right in the native picker. Check that the floating panel
+groups tools under their turn.
 In Settings check the machine name, scope and current values. On a disposable
 machine with write access, select a different T3 preference and verify that
 Cancel is first and the old and new values are visible. Cancel the change.

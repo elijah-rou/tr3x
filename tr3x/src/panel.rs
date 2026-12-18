@@ -43,7 +43,7 @@ pub(crate) fn palette_prompt(
                 "id": key(i, row),
                 "title": one_line(&row.label),
                 "subtitle": one_line(&row.detail),
-                "detail": row.shortcut.or(row.section.as_deref()).unwrap_or_default(),
+                "detail": one_line(row.trailing.text()),
             });
             if let Some(icon) = row.rex_icon {
                 item["icon"] = json!(icon);
