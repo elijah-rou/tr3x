@@ -16,10 +16,8 @@ its own: every message, approval and setting goes to T3.
    inbox, then whatever's working.
 2. **Reply where you read.** One input under the conversation, with T3's model, effort and access
    chips. Approvals and questions are buttons: one click, or one tap on a phone.
-3. **A browser beside the thread.** *New in 0.2.* ⌃⌘B or `/browse` opens a thread's link,
-   dev server or HTML preview in a live Chromium on the right: click, scroll, type. `localhost`
-   is the machine Rex's server runs on, and every device, phone too, drives the same page. Uses
-   [terminal-browser](https://terminal-browser.com), which the pane offers to install.
+3. **Open links on your device.** ⌃⌘B or `/browse` opens a web link or HTML preview through
+   Rex. Rex can forward a local development server to the client.
 4. **Every machine.** Threads from each machine you run T3 on share one session, in one order.
 5. **Any screen.** Rex's Mac and iPhone apps watch the same session. ⌃⌘T (**Fit to This Device**)
    sizes it to the one you're on.
@@ -39,7 +37,7 @@ its own: every message, approval and setting goes to T3.
 | | |
 | --- | --- |
 | **Needs** | A Mac or Linux machine, [Rex](https://www.superlogical.com/rex), T3 Code running with at least one project: the app, or headless with `t3 up` |
-| **Optional** | Chrome or Chromium for HTML previews; [terminal-browser](https://terminal-browser.com) for the browser pane, which offers to add it; [sup](https://github.com/superultrainc/sup) for pull requests, which the drawer offers to add |
+| **Optional** | Chrome or Chromium for HTML previews; [sup](https://github.com/superultrainc/sup) for pull requests, which the drawer offers to add |
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/macnason/tr3x/master/install.sh | sh
@@ -93,7 +91,7 @@ npx skills add macnason/tr3x
 
 - [Using tr3x](docs/usage.md): every key, command and setting, and known limits.
 - [Choosing the host](docs/hosting.md): which machine runs Rex and sync, and moving it.
-- [How it works](docs/how-it-works.md): sync, pairing, the panes, the browser pane, and install in detail.
+- [How it works](docs/how-it-works.md): sync, pairing, the panes, opening links, and install in detail.
 - [Contributing](CONTRIBUTING.md): building, testing, and clean screenshots.
 - [Security](SECURITY.md): what tr3x can reach, where its tokens live, and reporting a problem.
 

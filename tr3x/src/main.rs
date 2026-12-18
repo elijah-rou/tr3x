@@ -42,7 +42,6 @@ mod sync;
 mod t3;
 mod tabs;
 mod term;
-mod terminal_browser;
 mod update;
 mod usage;
 mod viewer;
@@ -253,7 +252,6 @@ enum Command {
     /// Open….
     #[command(hide = true)]
     Links(Target),
-    /// Open an address, file, or picker id beside the thread: in Leaf, else terminal-browser.
     #[command(hide = true)]
     Browse {
         url: String,
@@ -261,9 +259,6 @@ enum Command {
         #[arg(long, env = "REX_BLOCK")]
         block: String,
     },
-    /// The browser pane without terminal-browser: offers to install it, then opens `url`.
-    #[command(hide = true)]
-    BrowserPane { url: String },
     /// The pull request drawer, as `pr` opens it.
     #[command(hide = true)]
     PrPane {
@@ -866,7 +861,6 @@ async fn run(cli: Cli) -> Result<()> {
         }
         Command::Links(t) => browse::print_items(&t.resolve().await?).await,
         Command::Browse { url, block } => browse::open(&block, &url).await,
-        Command::BrowserPane { url } => browse::pane(url).await,
         Command::PrPane { thread, create } => pr::pane(thread, create).await,
         Command::Which(t) => {
             println!("{}", t.resolve().await?);

@@ -1,7 +1,7 @@
 //! Leaf (github.com/DeepanshuMishraa/leaf) in the pane beside a thread. Leaf reads Markdown,
 //! PDF, EPUB, Office files and pictures, shows diffs and pull requests, and draws a simulator
 //! into the pane with kitty graphics, so every device looking at the session sees the same
-//! thing. Web links and HTML previews stay in terminal-browser by default (set
+//! thing. Web links and HTML previews open on the Rex client by default (set
 //! `TR3X_BROWSER=leaf` on macOS to open those in Leaf's WebKit browser too).
 //!
 //! What the pane can show is a [`Target`], which the picker passes back as an id: a web
@@ -133,6 +133,11 @@ impl Target {
     }
 }
 
+fn home() -> Option<PathBuf> {
+    let path = crate::install::home();
+    path.is_absolute().then_some(path)
+}
+
 fn file_name(path: &str) -> String {
     Path::new(path)
         .file_name()
@@ -155,7 +160,7 @@ pub fn program() -> Option<PathBuf> {
         let p = PathBuf::from(p);
         return executable(&p).then_some(p);
     }
-    let home = crate::terminal_browser::home();
+    let home = home();
     let path = std::env::var_os("PATH").unwrap_or_default();
     std::env::split_paths(&path)
         .chain(
@@ -180,7 +185,7 @@ pub fn usable() -> Option<PathBuf> {
 }
 
 /// Leaf for web pages and HTML previews: opt-in with `TR3X_BROWSER=leaf` on macOS, where its
-/// WebKit browser runs. By default web pages open in terminal-browser.
+/// WebKit browser runs.
 pub fn for_web() -> Option<PathBuf> {
     if !cfg!(target_os = "macos") || std::env::var("TR3X_BROWSER").ok().as_deref() != Some("leaf") {
         return None;
@@ -210,7 +215,7 @@ pub fn argv(leaf: &Path, target: &Target) -> (Vec<String>, Option<PathBuf>) {
 /// A PATH for Leaf, which runs `gh` and `git`: this one, then where Homebrew, cargo and
 /// installers put tools, as a pane started without a login shell has none of them.
 fn search_path() -> String {
-    let home = crate::terminal_browser::home();
+    let home = home();
     let here = std::env::var_os("PATH").unwrap_or_default();
     let mut dirs: Vec<PathBuf> = std::env::split_paths(&here).collect();
     dirs.extend(
@@ -310,9 +315,7 @@ pub fn file_item(path: &Path) -> Value {
 }
 
 fn short_dir(dir: &str) -> String {
-    match crate::terminal_browser::home()
-        .and_then(|h| dir.strip_prefix(&*h.to_string_lossy()).map(String::from))
-    {
+    match home().and_then(|h| dir.strip_prefix(&*h.to_string_lossy()).map(String::from)) {
         Some(rest) => format!("~{rest}"),
         None => dir.to_string(),
     }
