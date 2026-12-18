@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 
-export async function after({ home, env, shell, thread, binary, rex, run, until, shows, key, palette, commands, has }) {
+export async function after({ home, env, shell, thread, binary, rex, run, submit, until, shows, key, palette, commands, has }) {
   const stable = home + "/regular";
   const preview = stable + ".preview";
   const exe = home + "/.local/bin/tr3x-preview";
@@ -123,7 +123,7 @@ export async function after({ home, env, shell, thread, binary, rex, run, until,
     assert(!existsSync(preview + "/settings-access.json"));
     if (has("settings")) assert.match(await cli(exe, "settings-access"), /read only/);
     if (has("controls")) {
-      run("send", "--submit", "-b", chat.block, "/controls");
+      submit(chat, "/controls");
       const panel = await until(() => layers().find(b => b.block_id !== chat.block), () => "Missing Preview controls");
       await shows({block: panel.block_id}, "Settle thread");
       key({block: panel.block_id}, "esc");
