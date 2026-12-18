@@ -217,12 +217,7 @@ impl Rex {
         }) {
             return Ok(false);
         }
-        let prefix = if crate::state::preview() {
-            "t3_preview_"
-        } else {
-            "t3_"
-        };
-        let action = format!("{prefix}{view}");
+        let action = format!("{}{view}", crate::state::action_prefix());
         let Ok(map) = self.json(&["keymap", "--json"], None).await else {
             return Ok(false);
         };
