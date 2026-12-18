@@ -11,9 +11,9 @@ Every key, command and setting. New to it? Start with [getting started](../READM
 | Reply | Type in Reply, Enter to send. One chip under it shows the model, effort and access, and beside it any provider usage limits at 20% remaining or less, yellow at 20% and red at 10%. A message to a running thread steers it or queues behind it, as T3's Follow-up behavior setting says; ⌘Enter does the other for one message, as in T3. Shift+Enter, Alt+Enter or Ctrl+J for a new line; Reply grows with the text, up to 8 lines or 35% of the window, and shrinks back once sent. Typing in the conversation moves you to Reply. A send that fails puts your text and pictures back; if you've started something new by then, they wait under a red **Unsent message** line and ⌃R brings them back ahead of it. With T3's prompt suggestions on (T3 0.1.12 or later), the empty input shows a dimmed guess at your next message after a finished turn; Tab takes it, Esc puts it away, typing hides it. |
 | Typing keys | As in Claude Code and Codex: Esc twice clears the input and its pictures, and ⌘Z brings the text back; Esc on an empty input stops a running thread; ↑ at the start brings back what you sent before, ↓ goes forward again and back to what you'd typed. As in any Mac text field: ↑ ↓ and ⌘← ⌘→ by the rows on screen, ⌥← ⌥→ by word, ⌥↑ ⌥↓ by paragraph, ⌘↑ ⌘↓ to the start and end; ⌘⌫ ⌥⌫ ⌘⌦ ⌥⌦ delete to the row's start, a word, to the row's end, the next word; ⌘Z ⌘⇧Z undo and redo; ⌃A ⌃E ⌃B ⌃F ⌃P ⌃N ⌃D ⌃H ⌃K ⌃Y ⌃T ⌃O, with ⌃U and ⌃W as in a shell. The same keys work in New Thread and Rename. |
 | Pictures | Paste a picture or screenshot (⌘V), or drop an image file, into Reply. It shows as a chip above the input and goes with the next message; click its ✕, or Backspace at the start of the input, to take it off. Pictures you send show in the conversation. From another device, it needs Rex 1853 or later, which copies the picture to the machine the pane runs on. |
-| Model | Click the chip under Reply, press Tab there, or type `/model`. One picker: every enabled provider's models, then the model's efforts and access; ← → switch between them. The choice applies to the next message. |
+| Model | Click the chip under Reply or type `/model`. Tab opens the picker when there are no buttons, suggestions or completions to navigate. Use ← and → to switch between model, effort and access. The choice applies to the next message. |
 | Approve | Click **Approve**, **Always** or **Decline** over the input, or Tab to them and Enter. `a`, `s` or `d` then Enter does the same. Anything else you type is a reply. **Approve**, **Approve Always** and **Decline** in the palette do the same for the thread in front of you. When it isn't waiting, Approve and Decline answer the one ⌃⌘I goes to; Always answers only the thread you're in. |
-| Answer | Click an option, or Tab to it. A pending question also takes the input as its answer, and a number picks that option. From anywhere, **Answer…** (⌃⌘A) asks it in Rex's palette: the thread in front of you, else the next one waiting. **Answer Next…** goes through everything waiting, with Skip. |
+| Answer | [Read and answer the question in Reply](#questions-in-reply). From anywhere, **Answer…** (⌃⌘A) asks it in Rex’s palette for the current thread or the next one waiting. **Answer Next…** goes through everything waiting, with Skip. |
 | Give a secret | When the agent asks for a login, token or code, Reply names it and the input is the secret: it shows as dots, and Enter gives it to T3, which keeps it out of the thread. **Decline** says no. |
 | Another machine | `tr3x pair` finds it on your tailnet and pairs it with one confirm: through its Rex host when it's in `rex hosts` (no SSH or keys), else over SSH where `ssh <host>` already works. `tr3x pair <rex host>` names one. Otherwise, a link from T3 → Settings → Connections there works too (`tr3x pair 'https://…/pair#token=…'`). **Pair Another Machine…** in the palette does the same from any device. `tr3x envs` lists them, `tr3x env rename box studio` names one, `tr3x env forget studio` unpairs it. |
 | Machine | In a new thread, the first chip picks the machine, once there's more than one. It loads that machine's projects, models and branches; **Pair…** pairs one that isn't yet. |
@@ -47,6 +47,19 @@ finished subagent's result is in its parent thread.
   answer stays, as `↳ title · for Parent`. The same goes for a subagent of a thread that's
   settled, snoozed or archived: its request would otherwise wait, unseen.
 - Closing a subagent that's only working hides it until it needs you or finishes.
+
+## Questions in Reply
+
+The question wraps above the choices. **Tab** moves through the options and
+back to your answer, with your draft and cursor where you left them.
+**Shift+Tab** goes the other way. Click an option or press Enter on it.
+In the answer box, type your own answer or an option number and press Enter.
+
+If the question is too long to fit, press **Page Up** or **Page Down**, or
+click **PgUp** or **PgDn**. You can keep reading with an option selected.
+In short panes, the model chip makes room for the question.
+
+![Full bike lane question, choices and a draft answer in Reply](assets/question.png)
 
 ## Tabs
 

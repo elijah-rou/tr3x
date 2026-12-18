@@ -76,14 +76,20 @@ pub fn approval(state: &ThreadState, request: &Value, item: &Value) -> (&'static
     (verb, clean(&what))
 }
 
-/// A question's text.
+fn prompt(q: &Value) -> &str {
+    q["question"]
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .or(q["header"].as_str())
+        .unwrap_or("Question")
+}
+
+pub fn question_lines(q: &Value, width: usize) -> Vec<String> {
+    crate::picker::wrapped_lines(crate::render::strip_ansi(prompt(q)).trim(), width)
+}
+
 pub fn question_text(q: &Value) -> String {
-    clean(
-        q["question"]
-            .as_str()
-            .or(q["header"].as_str())
-            .unwrap_or("Question"),
-    )
+    clean(prompt(q))
 }
 
 /// The one line Rex's status carries for a pending request: `Run pnpm test?`, or the question.
