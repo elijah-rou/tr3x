@@ -5,11 +5,10 @@ use futures_util::StreamExt;
 use pulldown_cmark::{Event as Markdown, Tag};
 use t3client::env::Env;
 use t3client::projection::ThreadState;
-use t3client::transcript::plain;
 
 use crate::chat::{BLUE, BOLD, DIM, GREEN, RESET, fit, one_line};
 use crate::panel;
-use crate::picker::{INVERSE, Item, Menu, MenuKey, split_row};
+use crate::picker::{INVERSE, Item, Menu, MenuKey, split_row, wrapped_lines};
 use crate::render::{code_source, markdown_events, visible_width};
 use crate::term::out;
 
@@ -48,21 +47,6 @@ impl Kind {
 struct Source {
     kind: Kind,
     text: String,
-}
-
-fn preview_lines(text: &str, width: usize) -> Vec<String> {
-    let mut lines = Vec::new();
-    for mut line in plain(&text.replace('\t', "    ")).lines() {
-        loop {
-            let (head, tail) = split_row(line, width);
-            lines.push(head.to_string());
-            line = tail.trim_start_matches(' ');
-            if line.is_empty() {
-                break;
-            }
-        }
-    }
-    lines
 }
 
 impl Source {
@@ -216,7 +200,7 @@ impl Preview {
         let changed = self.current != Some((selected, room));
         if changed {
             self.current = Some((selected, room));
-            self.body = preview_lines(&choices[selected].text, room);
+            self.body = wrapped_lines(&choices[selected].text, room);
         }
         if changed || self.filter != menu.filter {
             self.filter.clone_from(&menu.filter);
@@ -494,14 +478,14 @@ mod tests {
 
     #[test]
     fn wrapped_preview_preserves_clusters_and_indentation_without_splitting_words() {
-        assert_eq!(preview_lines("a small screen", 10), ["a small", "screen"]);
+        assert_eq!(wrapped_lines("a small screen", 10), ["a small", "screen"]);
         assert_eq!(
-            preview_lines("\treturn 64\n\n👩‍💻👩‍💻👩‍💻", 12),
+            wrapped_lines("\treturn 64\n\n👩‍💻👩‍💻👩‍💻", 12),
             ["    return", "64", "", "👩‍💻👩‍💻👩‍💻"]
         );
-        assert_eq!(preview_lines("👩‍💻👩‍💻👩‍💻", 4), ["👩‍💻👩‍💻", "👩‍💻"]);
+        assert_eq!(wrapped_lines("👩‍💻👩‍💻👩‍💻", 4), ["👩‍💻👩‍💻", "👩‍💻"]);
         assert!(
-            preview_lines("x\u{1b}]52;c;AA\u{7}", 20)
+            wrapped_lines("x\u{1b}]52;c;AA\u{7}", 20)
                 .iter()
                 .all(|l| !l.contains(char::is_control))
         );

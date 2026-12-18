@@ -41,6 +41,22 @@ const snapshot = {
     checkpoints: [{ threadId: thread.id, id: "check", runId: "r", status: "ready", appRunOrdinal: 1 }],
   },
 };
+const prompt = "The map uses gray for roads and orange for construction. Which color should we use for the new bike lanes so they stand out on both the light and dark maps?";
+const question = {
+  snapshotSequence: 1,
+  projection: {
+    thread: shell.threads[1],
+    runs: [{ id: "r", ordinal: 1, status: "running", startedAt: now }],
+    runtimeRequests: [{ id: "ask", kind: "user_input", status: "pending" }],
+    turnItems: [{
+      id: "q", type: "user_input_request", threadId: "other", runId: "r", requestId: "ask", status: "pending", ordinal: 0,
+      questions: [
+        { id: "color", question: prompt, options: [{ label: "Red" }, { label: "Blue" }] },
+        { id: "style", question: "Which line style?", options: [{ label: "Solid" }, { label: "Dotted", value: "dots" }] },
+      ],
+    }],
+  },
+};
 const config = {
   providers: [{ instanceId: "codex", driver: "codex", status: "ready", models: [{ slug: "test" }, { slug: "fast", name: "Fast" }] }],
   settings: {
@@ -75,6 +91,7 @@ function fakeT3() {
           return Response.json({ ticket: "fixture" });
         case "/api/orchestration/shell": return Response.json(shell);
         case "/api/orchestration/threads/coast/bounded": return Response.json(snapshot);
+        case "/api/orchestration/threads/other/bounded": return Response.json(question);
         default:
           unexpected.push(path);
           return new Response(null, { status: 404 });
@@ -91,7 +108,7 @@ function fakeT3() {
           case "orchestration.subscribeShell":
             return chunk({ kind: "snapshot", snapshot: shell }, { kind: "synchronized" });
           case "orchestration.subscribeThread":
-            return chunk({ kind: "snapshot", ...snapshot }, { kind: "synchronized" });
+            return chunk({ kind: "snapshot", ...(payload.threadId === "other" ? question : snapshot) }, { kind: "synchronized" });
           case "orchestration.subscribePromptSuggestion": return;
           case "vcs.listRefs":
             assert.equal(payload.cwd, home);
@@ -596,6 +613,12 @@ async function exercise() {
     return { session: chat.session, block: layer.block_id };
   }
   await palette(chat, layers);
+  key(chat, "tab");
+  const model = await until(() => layers().find(b => b.block_id !== chat.block), () => "Tab did not open Model");
+  const modelPicker = { session: chat.session, block: model.block_id };
+  await shows(modelPicker, "Fast");
+  key(modelPicker, "esc");
+  await until(() => layers().length === 1, () => "Model picker still open");
   const settings = await slash("/settings");
   await shows(settings, "Connections");
   key(settings, ..."tr3x", "enter");
@@ -693,6 +716,56 @@ async function exercise() {
   assert.equal(commands.length, 2);
   assert.deepEqual(unexpected, []);
   console.log("One dashboard grouped threads by status and project at wide and narrow sizes without a browser");
+}
+
+async function answerQuestion() {
+  const before = commands.length;
+  const chat = open("chat", "studio/other", "--passive");
+  const send = (...keys) => run("send-key", "-s", chat.session, ...keys);
+  const capture = format => run("capture", "--format=" + format, "--trim", "-b", chat.block);
+  const reply = () => capture("text").split("◆ ").at(-1).replace(/\s+/g, " ");
+  const choices = () => capture("vt").split("◆").at(-1);
+  const selected = text => until(() => choices().includes("\x1b[7m" + text), () => "No focus on " + text);
+  await shows(chat, "2 Blue");
+  assert(reply().startsWith(prompt + " 1 Red 2 Blue"), reply());
+  send(..."gren", "left", "tab");
+  await selected("1 Red");
+  send("tab");
+  await selected("2 Blue");
+
+  const args = { columns: 38, rows: 10, cell_width_px: 8, cell_height_px: 16 };
+  const request = JSON.stringify({ block_id: chat.block, args });
+  run("api", "call", "-s", chat.session, "com.superlogical.terminal.resize", request);
+  await until(() => reply().includes("PgDn"), reply);
+  const first = reply().split(" PgUp")[0];
+  send("pagedown");
+  await until(() => reply().includes("dark maps?"), reply);
+  assert.equal(first + " " + reply().split(" PgUp")[0], prompt);
+  await selected("2 Blue");
+  send("pageup");
+  await until(() => reply().startsWith(first), reply);
+  send("tab");
+  await until(() => choices().includes("\x1b[2m2 Blue"), reply);
+  send("e");
+  await until(() => reply().includes("› green"), reply);
+  const window = JSON.parse(run("session", "inspect", chat.session, "--json")).windows[0];
+  assert.equal(window.layers.length, 1);
+  assert.equal(window.focused_block_id, chat.block);
+  assert.equal(commands.length, before);
+  send("enter");
+  await until(() => reply().startsWith("Which line style? 1 Solid 2 Dotted"), reply);
+  send("shift+tab");
+  await selected("2 Dotted");
+  send("enter");
+  await until(() => commands.length > before, () => "No answers submitted");
+  assert.equal(commands.length, before + 1);
+  const answer = commands.at(-1);
+  assert.equal(answer.type, "runtime-request.respond");
+  assert.equal(answer.threadId, "other");
+  assert.equal(answer.requestId, "ask");
+  assert.deepEqual(answer.answers, { color: "green", style: "dots" });
+  assert.deepEqual(unexpected, []);
+  console.log("Long questions stayed readable and Tab returned from the options to the draft");
 }
 
 async function sideBySide() {
@@ -944,6 +1017,7 @@ try {
     "--restore=false", "--state-dir", home + "/state", "--no-fs"], { cwd: home, env, stdout: "ignore", stderr: "ignore" });
   await until(() => existsSync(home + "/rex.sock"), () => "Rex server failed to start");
   await exercise();
+  await answerQuestion();
   await sideBySide();
   await settingsAccess(t3);
 } finally {

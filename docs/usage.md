@@ -33,14 +33,18 @@ Open project. Type to filter and press Enter to choose. On Mac, Esc clears
 a filter. With the filter empty, Esc closes the picker. In apps that list
 server actions, you can also choose **Search T3 Commands…** in Rex’s palette.
 
-![T3 commands and direct shortcuts in the floating Rex panel](assets/commands.png)
+The screenshots here show Rex terminal panes with sample data. The native
+Mac picker has its own layout. The first two images show what you see when
+tr3x falls back to a floating terminal panel.
+
+![Command search in the terminal fallback](assets/commands.png)
 
 Press **Ctrl+D** for the current thread. Read across a row to see its
 shortcut, the model selected for your next message or the linked pull
 request’s number and status. If T3 hasn’t reported a status yet, you’ll
 see just the number.
 
-![Thread controls in the floating Rex panel](assets/controls.png)
+![Thread controls in the terminal fallback](assets/controls.png)
 
 Rex sends picker prompts to every connected app. When tr3x sees another app,
 it keeps these lists in a floating panel over the thread. Anyone viewing that
@@ -59,12 +63,12 @@ picker only when the sole app is attached to the target session.
 | Copy | Press Ctrl+Shift+C or enter `/copy`. Choose the text directly or use **Expand preview…** to [search and read full messages](#copying-text). |
 | Thread controls | Press Ctrl+D in Reply, enter `/controls` or choose **Thread Controls…** in the palette. See the project, branch, model, context and current activity. Type to filter actions. Stop and Archive ask first. While work is running or a question is pending, the controls hide Settle and Archive. |
 | Settings | Press Ctrl+Comma, enter `/settings` or choose **Settings…** in Thread Controls. [Choose the scope](#settings) before changing a preference. |
-| Inspect turns | Press Ctrl+Shift+I, enter `/inspect` or choose **Inspect Turns…**. Filter by command, file or turn, then click or press Enter. [See the turn list](assets/turns.png). Scroll with the wheel, arrows or Page Up and Page Down. C copies the view. After a native selection, Esc returns to chat. In a floating panel, Esc returns to the list and a second Esc closes it. A turn diff compares saved T3 checkpoints, independent of the files on disk now. Only the current thread’s own history is shown. [See a saved diff](assets/inspect.png). |
+| Inspect turns | Press Ctrl+Shift+I, enter `/inspect` or choose **Inspect Turns…**. Filter by command, file or turn, then click or press Enter. [See the terminal fallback for the turn list](assets/turns.png). Scroll with the wheel, arrows or Page Up and Page Down. C copies the view. After a native selection, Esc returns to chat. In a floating panel, Esc returns to the list and a second Esc closes it. A turn diff compares saved T3 checkpoints, independent of the files on disk now. Only the current thread’s own history is shown. [See a saved diff in the terminal](assets/inspect.png). |
 | Agent dashboard | For pane status, open the **Activity** sidebar or choose **View Activity…** in Rex on Mac. For T3 details, press Ctrl+Period, type `/agents`, choose **Agent Dashboard…** from the palette or open it from Thread Controls. The [live list](#agent-dashboard) groups threads first by activity and then by project. Type a machine, project, branch, model or title to filter. Enter shows details, including provider limits when available. Jump to a tab on this device, open T3 or inspect turns. For a completed subagent, use its parent’s tab. The list keeps recent results from settled children while their parent is open. Find Thread has older threads. |
 | Pictures | Paste a picture or screenshot (⌘V), or drop an image file, into Reply. It shows as a chip above the input and goes with the next message; click its ✕, or Backspace at the start of the input, to take it off. Pictures you send show in the conversation. From another device, it needs Rex 1853 or later, which copies the picture to the machine the pane runs on. |
-| Model | Click the chip under Reply, press Tab there, or type `/model`. One picker: every enabled provider's models, then the model's efforts and access; ← → switch between them. The choice applies to the next message. |
+| Model | Click the chip under Reply or type `/model`. Tab opens the picker when there are no buttons, suggestions or completions to navigate. Use ← and → to switch between model, effort and access. The choice applies to the next message. |
 | Approve | Click **Approve**, **Always** or **Decline** over the input, or Tab to them and Enter. `a`, `s` or `d` then Enter does the same. Anything else you type is a reply. **Approve**, **Approve Always** and **Decline** in the palette do the same for the thread in front of you. When it isn't waiting, Approve and Decline answer the one ⌃⌘I goes to; Always answers only the thread you're in. |
-| Answer | Click an option, or Tab to it. A pending question also takes the input as its answer, and a number picks that option. From anywhere, **Answer…** (⌃⌘A) asks it in Rex's palette: the thread in front of you, else the next one waiting. **Answer Next…** goes through everything waiting, with Skip. |
+| Answer | [Read and answer the question in Reply](#questions-in-reply). From anywhere, **Answer…** (⌃⌘A) asks it in Rex’s palette for the current thread or the next one waiting. **Answer Next…** goes through everything waiting, with Skip. |
 | Give a secret | When the agent asks for a login, token or code, Reply names it and the input is the secret: it shows as dots, and Enter gives it to T3, which keeps it out of the thread. **Decline** says no. |
 | Another machine | `tr3x pair` finds it on your tailnet and pairs it with one confirm: through its Rex host when it's in `rex hosts` (no SSH or keys), else over SSH where `ssh <host>` already works. `tr3x pair <rex host>` names one. Otherwise, a link from T3 → Settings → Connections there works too (`tr3x pair 'https://…/pair#token=…'`). **Pair Another Machine…** in the palette does the same from any device. `tr3x envs` lists them, `tr3x env rename box studio` names one, `tr3x env forget studio` unpairs it. |
 | Machine | In a new thread, the first chip picks the machine, once there's more than one. It loads that machine's projects, models and branches; **Pair…** pairs one that isn't yet. |
@@ -99,6 +103,19 @@ finished subagent's result is in its parent thread.
   settled, snoozed or archived: its request would otherwise wait, unseen.
 - Closing a subagent that's only working hides it until it needs you or finishes.
 
+## Questions in Reply
+
+The question wraps above the choices. **Tab** moves through the options and
+back to your answer, with your draft and cursor where you left them.
+**Shift+Tab** goes the other way. Click an option or press Enter on it.
+In the answer box, type your own answer or an option number and press Enter.
+
+If the question is too long to fit, press **Page Up** or **Page Down**, or
+click **PgUp** or **PgDn**. You can keep reading with an option selected.
+In short panes, the model chip makes room for the question.
+
+![A wrapped question and a typed answer in the Rex terminal’s Reply pane](assets/question.png)
+
 ## Copying text
 
 The Copy picker leads with the text itself, newest first. A person marks
@@ -112,7 +129,7 @@ the native picker is unavailable. Type to jump to the matching passage.
 Move between results with ↑ and ↓. Read longer text with Page Up, Page Down,
 Home or End. Click a list entry or press Enter to copy. Esc cancels.
 
-![Copy with the full message beside the results](assets/copy.png)
+![Expanded Copy with the full message beside the results in the terminal](assets/copy.png)
 
 Messages keep their original Markdown. Code keeps its indentation, trailing
 spaces and final newline from the Markdown parser. A single copy can be up
@@ -155,7 +172,7 @@ Use ↑ and ↓ or the wheel to move. Enter opens a thread’s details. Esc
 returns to your filtered list. The earlier `/visual` shortcut opens this
 same dashboard.
 
-![Threads grouped by status and project across two machines](assets/agents.png)
+![The terminal dashboard grouped by status and project across two machines](assets/agents.png)
 
 ## Tabs
 

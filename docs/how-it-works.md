@@ -101,11 +101,16 @@ machine it's paired with, and draws what T3 says into one Rex session.
   the bottom. Reply growing pushes the conversation up into the scrollback; shrinking under a
   conversation that filled its rows prints the thread again, so no gap is left.
 - Mouse reporting would take drags from Rex's selection and the wheel from the scrollback, so
-  it's on only while Reply has something to click: an approval's or a question's buttons, or
-  the slash menu. The rest of the time the conversation selects and copies like any terminal
-  output, as in Codex and Claude Code. A turn of the wheel turns it off for a moment and a
-  half, or until the next key or request. Tab and `/model` open the model picker, and
-  Backspace takes a picture off.
+  it’s on while Reply has buttons, question paging controls or a slash menu. The rest
+  of the time the conversation selects and copies like any terminal output. Turning
+  the wheel disables mouse reporting for a moment and a half, or until the next
+  key or request. Tab and Shift+Tab cycle between pending
+  buttons and the input. Outside that cycle, Tab opens the model picker when
+  there’s no completion or suggestion. Backspace takes a picture off.
+- Reply wraps the current question above its options. On short screens the chip
+  and blank space give way first. When the question still needs multiple pages,
+  Page Up and Page Down change the visible text while the choices stay active.
+  A separate Reply pane asks Rex for the height of the full question.
 - The pane subscribes to the thread once, and joins sync on `panes.sock` in the state
   directory (`panes.rs`) rather than following the shell itself. Sync sends it its thread's
   slice of the shell (the thread, the threads above it and its project) only when that slice

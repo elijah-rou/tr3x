@@ -24,7 +24,7 @@ Set `TR3X_REX` if the CLI is outside PATH and the usual Mac app locations.
 bun scripts/verify-rex.mjs
 ```
 
-Expect eighteen results and exit status zero. The check loads the build’s Lua actions
+Expect nineteen results and exit status zero. The check loads the build’s Lua actions
 with sync disabled on a disposable Rex server. A simulated Rex app connects over
 a private Unix socket. It exercises actions from Reply, the app and `rex do`,
 checks isolation between tr3x installations, copies a block, searches a long
@@ -37,6 +37,13 @@ In Controls, the check looks for the selected model, linked pull request and
 shortcuts, including a model held for the next message. It checks that
 command text leads the Inspect row and that Settings marks the current
 value once.
+
+In a thread waiting for two answers, the check compares the complete question
+with the text above the choices at normal width and across pages at 38 × 10.
+It sends Tab through both choices and back to a draft with the cursor mid-word,
+then uses Shift+Tab on the second question. It verifies the exact answers sent
+together and checks that ordinary Tab in a separate thread opens Model.
+
 In Preview, command search opens a new tab and asks the same app to select it.
 Open must send a URL to the client owning the pane. The check reproduces the
 Mac app returning focus to Reply 230 ms after a picker choice, then sends Esc through Rex to
