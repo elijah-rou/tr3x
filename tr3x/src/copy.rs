@@ -6,12 +6,10 @@ use pulldown_cmark::{Event as Markdown, Tag};
 use t3client::env::Env;
 use t3client::projection::ThreadState;
 use t3client::transcript::plain;
-use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
 
 use crate::chat::{BLUE, BOLD, DIM, GREEN, RESET, fit, one_line};
 use crate::panel;
-use crate::picker::{INVERSE, Item, Menu, MenuKey};
+use crate::picker::{INVERSE, Item, Menu, MenuKey, split_row};
 use crate::render::{code_source, markdown_events, visible_width};
 use crate::term::out;
 
@@ -50,28 +48,6 @@ impl Kind {
 struct Source {
     kind: Kind,
     text: String,
-}
-
-fn split_row(text: &str, limit: usize) -> (&str, &str) {
-    let (mut width, mut space) = (0, 0);
-    for (i, cluster) in text.grapheme_indices(true) {
-        if cluster == "\n" || cluster == "\r\n" {
-            return text.split_at(i);
-        }
-        if cluster == " " {
-            space = i;
-        }
-        width += cluster.width();
-        if width > limit && i > 0 {
-            let end = if space > 0 && !text[..space].trim().is_empty() {
-                space
-            } else {
-                i
-            };
-            return text.split_at(end);
-        }
-    }
-    (text, "")
 }
 
 fn preview_lines(text: &str, width: usize) -> Vec<String> {
@@ -377,6 +353,7 @@ pub async fn choose(client: &Env, state: &ThreadState, selection: &panel::Select
 mod tests {
     use super::*;
     use serde_json::json;
+    use unicode_width::UnicodeWidthStr;
 
     #[test]
     fn picks_source_before_wrapping_highlighting_or_trimming() {

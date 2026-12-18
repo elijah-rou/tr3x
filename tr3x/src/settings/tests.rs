@@ -152,6 +152,22 @@ fn read_only_and_current_choices_are_navigation_only_and_have_distinct_native_id
 }
 
 #[test]
+fn a_single_provider_needs_only_model_names_and_one_current_marker() {
+    let mut menu = example();
+    menu.config["providers"].as_array_mut().unwrap().truncate(1);
+    let models = page(&menu, &select(&menu, &["Thread", "Model"]));
+    let labels: Vec<_> = models
+        .rows
+        .iter()
+        .map(|row| (row.label.as_str(), row.trailing.text()))
+        .collect();
+    assert_eq!(
+        labels,
+        [("Fast", "Current"), ("Slow", ""), ("Back to Thread", "")]
+    );
+}
+
+#[test]
 fn qualified_models_keep_the_provider_and_warn_before_changing_access() {
     let menu = example();
     let choice = select(

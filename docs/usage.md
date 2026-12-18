@@ -36,6 +36,13 @@ server actions, you can also choose **Search T3 Commands…** in Rex’s palette
 
 ![T3 commands and direct shortcuts in the floating Rex panel](assets/commands.png)
 
+Press **Ctrl+D** for the current thread. Read across a row to see its
+shortcut, the model selected for your next message or the linked pull
+request’s number and status. If T3 hasn’t reported a status yet, you’ll
+see just the number.
+
+![Thread controls in the floating Rex panel](assets/controls.png)
+
 Rex sends picker prompts to every connected app. When tr3x sees another app,
 it keeps these lists in a floating panel over the thread. Anyone viewing that
 session can see the panel. Reply also uses a panel for older clients, long
@@ -52,7 +59,7 @@ picker only when the sole app is attached to the target session.
 | Copy | Press Ctrl+Shift+C or enter `/copy`. Choose the text directly or use **Expand preview…** to [search and read full messages](#copying-text). |
 | Thread controls | Press Ctrl+D in Reply, enter `/controls` or choose **Thread Controls…** in the palette. See the project, branch, model, context and current activity. Type to filter actions. Stop and Archive ask first. While work is running or a question is pending, the controls hide Settle and Archive. |
 | Settings | Press Ctrl+Comma, enter `/settings` or choose **Settings…** in Thread Controls. [Choose the scope](#settings) before changing a preference. |
-| Inspect turns | Press Ctrl+Shift+I, enter `/inspect` or choose **Inspect Turns…**. Filter recent tools and ready checkpoints by turn, then click or press Enter. Scroll with the wheel, arrows or Page Up and Page Down. C copies the view. After a native selection, Esc returns to chat. In a floating panel, Esc returns to the list and a second Esc closes it. A turn diff compares saved T3 checkpoints, independent of the files on disk now. Only the current thread’s own history is shown. [See a saved diff](assets/inspect.png). |
+| Inspect turns | Press Ctrl+Shift+I, enter `/inspect` or choose **Inspect Turns…**. Filter by command, file or turn, then click or press Enter. [See the turn list](assets/turns.png). Scroll with the wheel, arrows or Page Up and Page Down. C copies the view. After a native selection, Esc returns to chat. In a floating panel, Esc returns to the list and a second Esc closes it. A turn diff compares saved T3 checkpoints, independent of the files on disk now. Only the current thread’s own history is shown. [See a saved diff](assets/inspect.png). |
 | Agent dashboard | For pane status, open the **Activity** sidebar or choose **View Activity…** in Rex on Mac. For T3 details, press Ctrl+Period, type `/agents`, choose **Agent Dashboard…** from the palette or open it from Thread Controls. The [live list](#agent-dashboard) groups threads first by activity and then by project. Type a machine, project, branch, model or title to filter. Enter shows details, including provider limits when available. Jump to a tab on this device, open T3 or inspect turns. For a completed subagent, use its parent’s tab. The list keeps recent results from settled children while their parent is open. Find Thread has older threads. |
 | Pictures | Paste a picture or screenshot (⌘V), or drop an image file, into Reply. It shows as a chip above the input and goes with the next message; click its ✕, or Backspace at the start of the input, to take it off. Pictures you send show in the conversation. From another device, it needs Rex 1853 or later, which copies the picture to the machine the pane runs on. |
 | Model | Click the chip under Reply, press Tab there, or type `/model`. One picker: every enabled provider's models, then the model's efforts and access; ← → switch between them. The choice applies to the next message. |

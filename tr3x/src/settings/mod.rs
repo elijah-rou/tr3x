@@ -12,8 +12,8 @@ use t3client::projection::ThreadState;
 
 use crate::chat::{fit, one_line};
 use crate::pick::{self, Field};
-use crate::picker::{Item, Settings};
-use crate::{draft, panel, state, t3, update, width};
+use crate::picker::{Item, Settings, Trailing};
+use crate::{draft, panel, state, t3, width};
 
 pub use access::{Access, manage};
 
@@ -163,23 +163,28 @@ impl Menu<'_> {
         let hub = t3::hub();
         let mut rows = vec![];
         for env in hub.envs() {
-            let location = if env.is_local() {
-                "Rex host"
-            } else {
-                "Paired machine"
-            };
-            let active = if env.id() == self.machine {
-                "Current · "
-            } else {
-                ""
-            };
             let name = if env.name().is_empty() {
                 "This machine"
             } else {
                 env.name()
             };
-            let id = env.id().chars().take(8).collect::<String>();
-            rows.push(row("home", name, &format!("{active}{location} · {id}")));
+            let mut notes = Vec::new();
+            if hub.envs().iter().any(|other| {
+                other.id() != env.id() && other.name().eq_ignore_ascii_case(env.name())
+            }) {
+                notes.push(env.id().chars().take(8).collect::<String>());
+            }
+            if env.id() == self.machine {
+                notes.push("Current".into());
+            }
+            if env.is_local() {
+                notes.push("Rex host".into());
+            }
+            let mut machine = row("home", name, "");
+            if !notes.is_empty() {
+                machine.trailing = Trailing::Value(notes.join(" · "));
+            }
+            rows.push(machine);
         }
         rows.push(row("home", "Back to Settings", ""));
         Page::new(
@@ -280,17 +285,20 @@ impl Menu<'_> {
         let back = row(scope, &format!("Back to {title}"), "");
         if pref.target == Target::Thread(Field::Access) && self.busy {
             return Page::new(
-                "Thread access",
-                "Wait for the current turn to finish",
-                vec![row(scope, pref.value(), "Locked while working"), back],
+                pref.title,
+                title,
+                vec![
+                    row(scope, pref.value(), "Locked until this turn ends"),
+                    back,
+                ],
             );
         }
         if pref.target == Target::ManualUpdate {
             return Page::new(
                 pref.title,
-                "Manual updates",
+                "Run with the new build",
                 vec![
-                    row(scope, "Update on the Rex host", update::PREVIEW_UPDATE),
+                    row(scope, "Update on the Rex host", "tr3x install --preview"),
                     back,
                 ],
             );
@@ -311,24 +319,25 @@ impl Menu<'_> {
                 ],
             );
         }
-        let hint = if pref.confirm().is_some() {
-            "Review change"
-        } else {
-            ""
-        };
-        let mut options: Vec<_> = pref
-            .options
-            .iter()
-            .map(|(value, label)| {
-                if value == &pref.current {
-                    row(scope, label, "Current")
-                } else {
-                    row(key(field, (value, label)), label, hint)
-                }
-            })
-            .collect();
+        let mut hint = title.to_string();
+        if pref.confirm().is_some() {
+            hint.push_str(" · Review before saving");
+        }
+        let mut options = Vec::new();
+        for (value, label) in &pref.options {
+            if value == &pref.current {
+                let mut current = row(scope, label, "");
+                current.trailing = Trailing::Value("Current".into());
+                options.push(current);
+            } else {
+                options.push(row(key(field, (value, label)), label, ""));
+            }
+        }
+        if !pref.options.iter().any(|(value, _)| value == &pref.current) {
+            hint.push_str(" · Custom value");
+        }
         options.push(back);
-        Page::new(pref.title, &format!("{title} · {}", pref.value()), options)
+        Page::new(pref.title, &hint, options)
     }
 
     fn review(
@@ -364,7 +373,7 @@ impl Menu<'_> {
                     pref.title,
                     note,
                     vec![
-                        row(scope, "Cancel", note),
+                        row(scope, "Cancel", ""),
                         row(accept, &apply, &format!("{} → {label}", pref.value())),
                     ],
                 )));
@@ -408,13 +417,19 @@ impl Menu<'_> {
         };
         Ok(Page::new(
             &note,
-            pref.title,
-            vec![
-                row("done", "Done", &format!("{} · {label}", pref.title)),
-                row("home", "Back to Settings", ""),
-            ],
+            &format!("{} · {label}", pref.title),
+            vec![row("done", "Done", ""), row("home", "Back to Settings", "")],
         ))
     }
+}
+
+pub fn for_reply(key: &str, config: &Value, live: &Settings) -> Settings {
+    let mut settings = live.clone();
+    if let Some(draft) = draft::load(key) {
+        draft.over(config, &mut settings);
+        settings.mode.clone_from(&live.mode);
+    }
+    settings
 }
 
 pub async fn choose(client: &Env, state: &ThreadState, selection: &panel::Selection) -> Result<()> {
@@ -436,12 +451,8 @@ pub async fn choose(client: &Env, state: &ThreadState, selection: &panel::Select
                 Value::Null
             };
         let live = Settings::of_thread(&config, state.thread());
-        let mut settings = live.clone();
         let key = format!("{}/{}", client.id(), state.thread_id());
-        if let Some(draft) = draft::load(&key) {
-            draft.over(&config, &mut settings);
-            settings.mode.clone_from(&live.mode);
-        }
+        let settings = for_reply(&key, &config, &live);
         let menu = Menu {
             machine: client.id(),
             thread: state.thread_id(),

@@ -12,7 +12,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::chat::{BLUE, BOLD, DIM, GREEN, RED, RESET, fit, one_line};
 use crate::panel::{self, Screen};
-use crate::picker::{Item, Menu};
+use crate::picker::{Item, Menu, Trailing, split_row};
 use crate::term::out;
 
 #[derive(Hash)]
@@ -21,7 +21,7 @@ enum Entry<'a> {
     Tool(&'a Value),
 }
 
-fn entries(state: &ThreadState) -> Vec<(Item, Entry<'_>)> {
+fn entries(state: &ThreadState, native: bool) -> Vec<(Item, Entry<'_>)> {
     let mut turns = BTreeMap::<u64, Vec<(Item, Entry)>>::new();
     for checkpoint in state.list("checkpoints") {
         if checkpoint["threadId"] != state.thread_id()
@@ -34,7 +34,10 @@ fn entries(state: &ThreadState) -> Vec<(Item, Entry<'_>)> {
             continue;
         };
         let mut row = Item::new("", "Turn diff");
-        row.detail = format!("Checkpoint {} → {n}", n - 1);
+        row.trailing = Trailing::Value(format!("Checkpoint {} → {n}", n - 1));
+        if native {
+            row.rex_icon = Some("branch");
+        }
         turns
             .entry(n)
             .or_insert_with(|| vec![(row, Entry::Diff(n, checkpoint["id"].as_str()))]);
@@ -55,17 +58,40 @@ fn entries(state: &ThreadState) -> Vec<(Item, Entry<'_>)> {
             .run(&block.run_id)
             .and_then(|r| r["ordinal"].as_u64())
             .unwrap_or_default();
-        let label = match block.item_type.as_str() {
-            "command_execution" => block
-                .exit_code
-                .map_or_else(|| "Command".into(), |c| format!("Exit {c}")),
-            "file_change" => "Edit".into(),
-            "web_search" => "Web search".into(),
-            "file_search" => "File search".into(),
-            _ => one_line(&block.header),
+        let (kind, icon) = match block.item_type.as_str() {
+            "command_execution" => (
+                block
+                    .exit_code
+                    .map_or_else(|| "Command".into(), |c| format!("Exit {c}")),
+                "terminal",
+            ),
+            "file_change" => ("Edit".into(), "code"),
+            "web_search" => ("Web search".into(), "globe"),
+            "file_search" => ("File search".into(), "document"),
+            _ => (one_line(&block.header), "document"),
         };
-        let mut row = Item::new("", fit(&label, 26));
-        row.detail = fit(&one_line(&block.detail), 160);
+        let text = fit(&one_line(&block.detail), 160);
+        let mut row = if text.is_empty() || text == kind {
+            Item::new("", fit(&kind, 26))
+        } else if native {
+            let (title, rest) = split_row(&text, 48);
+            let mut row = Item::new("", title);
+            row.detail = fit(&kind, 26);
+            if !rest.is_empty() {
+                row.detail.push_str(&format!(" · {}", rest.trim_start()));
+            }
+            row
+        } else {
+            let mut row = Item::new("", text);
+            row.trailing = Trailing::Value(fit(&kind, 26));
+            row
+        };
+        if native {
+            row.rex_icon = Some(icon);
+            if n > 0 {
+                row.trailing = Trailing::Value(format!("Turn {n}"));
+            }
+        }
         turns.entry(n).or_default().push((row, Entry::Tool(item)));
     }
     let mut rows = Vec::new();
@@ -77,7 +103,9 @@ fn entries(state: &ThreadState) -> Vec<(Item, Entry<'_>)> {
         };
         for (mut row, entry) in items {
             row.id = rows.len().to_string();
-            row.section = Some(section.clone());
+            if !native {
+                row.section = Some(section.clone());
+            }
             rows.push((row, entry));
         }
     }
@@ -298,7 +326,7 @@ async fn read(title: &str, text: &str, diff: bool) -> Result<()> {
 }
 
 pub async fn choose(client: &Env, state: &ThreadState, selection: &panel::Selection) -> Result<()> {
-    let (rows, choices): (Vec<_>, Vec<_>) = entries(state).into_iter().unzip();
+    let (rows, choices): (Vec<_>, Vec<_>) = entries(state, selection.items).into_iter().unzip();
     if rows.is_empty() && !selection.native() {
         return read(
             "Inspect turns",
@@ -320,7 +348,7 @@ pub async fn choose(client: &Env, state: &ThreadState, selection: &panel::Select
             "{} · {}   {}",
             row.section.as_deref().unwrap_or_default(),
             row.label,
-            row.detail
+            row.trailing.text()
         );
         match choices[index].load(client, state.thread_id()).await {
             Ok((text, diff)) => read(&heading, &text, diff).await?,
@@ -358,12 +386,43 @@ mod tests {
             ]
         }}))
         .unwrap();
-        let rows = entries(&state);
+        let rows = entries(&state, false);
         assert_eq!(rows.len(), 3);
         assert!(matches!(rows[0].1, Entry::Diff(2, _)));
         assert_eq!(rows[1].0.section.as_deref(), Some("Turn 2"));
         assert!(!rows[1].0.label.contains('\x1b'));
-        assert_eq!(rows[2].0.detail, "echo test");
+        assert_eq!(rows[2].0.label, "echo test");
+        assert_eq!(rows[2].0.trailing.text(), "Exit 0");
+        let native = entries(&state, true);
+        assert_eq!(native[0].0.trailing.text(), "Checkpoint 1 → 2");
+        assert!(native[0].0.detail.is_empty());
+        assert_eq!(native[1].0.trailing.text(), "Turn 2");
+        assert_eq!(native[2].0.trailing.text(), "Turn 1");
+        assert_eq!(native[2].0.label, "echo test");
+        assert_eq!(native[2].0.detail, "Exit 0");
+    }
+
+    #[test]
+    fn long_commands_keep_the_exit_code_and_continue_in_the_native_subtitle() {
+        let command = "cargo test --locked --workspace --all-features --no-fail-fast";
+        let state = ThreadState::from_snapshot(&json!({"projection":{
+            "thread":{"id":"t"},
+            "runs":[{"id":"r","ordinal":4}],
+            "turnItems":[{"type":"command_execution","runId":"r","input":command,"exitCode":1}]
+        }}))
+        .unwrap();
+        let native = entries(&state, true);
+        let row = &native[0].0;
+        assert_eq!(row.label, "cargo test --locked --workspace --all-features");
+        assert_eq!(row.detail, "Exit 1 · --no-fail-fast");
+        assert_eq!(row.trailing.text(), "Turn 4");
+        let terminal = entries(&state, false);
+        let tool = &terminal[0].0;
+        assert_eq!(tool.id, row.id);
+        assert_eq!(tool.label, command);
+        let mut menu = Menu::new(vec![tool.clone()], None);
+        let lines = menu.lines(&mut crate::icons::Painter::default(), 0, 34, 2);
+        assert!(lines[1].contains("cargo test") && lines[1].contains("Exit 1"));
     }
 
     #[test]
