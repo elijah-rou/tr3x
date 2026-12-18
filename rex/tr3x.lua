@@ -171,6 +171,25 @@ ASK.t3_rename = function(ctx)
   return true
 end
 
+local INLINE = { settle = true, unsettle = true, pin = true, unpin = true, wake = true }
+local ACTION = { model = true, pr = true }
+
+local function thread_choice(choice, ctx, app, args)
+  local id = choice:match("^([^:]+):")
+  if INLINE[id] then
+    tr3x(ctx, args)
+    return
+  end
+  if ACTION[id] or id == "find" or (id == "fork" and ctx.client_id == app.client_id) then
+    run_command(action_name("t3_" .. id))
+    return
+  end
+  local ask = ASK["t3_" .. id]
+  if ask and only_app(ctx) and ask(ctx) then return end
+  if id == "link" or id == "open" then return NOTICE end
+  return PANEL
+end
+
 ASK.t3_delete = function(ctx)
   local current = trim(tr3x(ctx, { "title" }))
   if current == "" then current = "this thread" end

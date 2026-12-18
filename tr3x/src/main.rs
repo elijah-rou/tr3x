@@ -18,6 +18,7 @@ mod leaf;
 mod link;
 mod machines;
 mod media;
+mod menu;
 mod new;
 pub mod panel;
 mod panes;
