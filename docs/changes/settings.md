@@ -13,4 +13,6 @@ writable test server, choose a shared preference. Verify **Cancel** is first
 and both the previous and proposed values are visible. Cancel and check that
 the server did not receive a write.
 
-![Settings in the Rex terminal fallback](../assets/settings.png)
+![Settings for the thread, T3 Code, TR3X and connections in Rex](../assets/settings.png)
+
+![Shared T3 preferences on the isolated Studio demo server](../assets/shared.png)
