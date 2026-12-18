@@ -11,5 +11,6 @@ diff in a native picker and press Esc without clicking. Check the diff closes
 and Reply regains focus. In the floating terminal picker Esc returns to the
 list first. Narrow the pane and check wrapping and the copied text.
 
-![Turn list in the Rex terminal fallback](../assets/turns.png)
-![Selected saved patch in a Rex terminal pane](../assets/inspect.png)
+![Saved changes and commands in the native Inspect picker](../assets/turns.png)
+
+![Turn diff for the retry limit in Rex on macOS](../assets/inspect.png)
