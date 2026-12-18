@@ -23,11 +23,7 @@ pub fn caches() -> PathBuf {
 
 /// tr3x's own cache folder.
 pub fn cache() -> PathBuf {
-    caches().join(if crate::state::preview() {
-        "tr3x-preview"
-    } else {
-        "tr3x"
-    })
+    caches().join(crate::state::binary_name())
 }
 
 /// Where Playwright keeps the browsers it downloads.

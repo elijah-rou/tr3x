@@ -38,36 +38,43 @@ then shows in the sidebar and in **Filter Hosts**.
 `rex hosts add` only saves an address; it doesn't attach the app. To check, run
 `rex -S <address> client ls` and look for the app.
 
-## Run Preview alongside TR3X
+## Named installs
 
-Use one Preview installation on the Rex host. From a checkout of the fork,
-run `cargo build --release --locked -p tr3x`, then
-`target/release/tr3x install --preview`. Run the same two commands to update
-Preview. The regular installation keeps its own update policy.
+Use a named install to compare a development build with the regular release
+on the same Rex host. Start with a working TR3X connection. From the checkout
+you want to try, run these commands.
 
-- Rex loads `tr3x_preview.lua` from `init.lua` and starts a separate sync.
-  Clients connected to this server see **T3 Code · Preview** alongside
-  **T3 Code** without installing anything locally. Adding a session leaves
-  their current selection alone.
-- The actions have a **Preview ·** prefix in clients that list server actions.
-  Global shortcuts still target the regular build. Use Reply in the
-  intended session for thread commands.
-- The two sessions use the same T3 connections. Sending, renaming, settling
-  and changing T3 settings affect the same underlying data. Opening a Preview
-  tab leaves its read status alone. Closing a Preview tab hides it in Preview
-  until the thread changes. To settle it everywhere enter `/settle` in Reply.
-- The executable is `~/.local/bin/tr3x-preview`. By default its display and tab
-  preferences live in `~/.config/tr3x-preview/settings.json` and its session map,
-  drafts, lock and log live in `~/.local/state/tr3x.preview`. With
-  `TR3X_STATE_DIR`, the pairing registry stays there and Preview appends
-  `.preview` to that directory name for its own state.
+```sh
+cargo build --release --locked -p tr3x
+target/release/tr3x install --name dev
+~/.local/bin/tr3x-dev doctor
+```
 
-Run `~/.local/bin/tr3x-preview doctor` to check the session.
-If you enabled a separate settings connection, revoke it before removing Preview.
-Run `~/.local/bin/tr3x-preview uninstall` to remove the Preview module,
-binary and sessions. This keeps its preferences and drafts, the regular
-TR3X installation and the T3 pairings. Both views can be used by anyone
-with access to your Rex account on this server.
+Choose a name of 1–24 lowercase ASCII letters and digits, starting with a
+letter. Use the same name to replace that build, or a different one to
+compare another checkout. Named installs update manually. Running
+`tr3x install` without a name still installs the regular release.
+
+Rex loads `tr3x_dev.lua` and shows **T3 Code · Dev** alongside **T3 Code**
+on connected devices. Open the session you want and use its Reply box.
+Its Rex actions use the prefix `t3_dev_` and appear under **Dev ·** in
+clients that list server actions. The regular install keeps its shortcuts.
+
+**Both sessions use the same live T3 connections and threads.** Sending,
+renaming, settling and changing shared settings affect every client. Opening
+a tab in a named install leaves its read status alone. Closing the tab hides
+it there. Use `/settle` to settle the thread explicitly.
+
+The `dev` install uses `~/.config/tr3x-dev/settings.json` for local preferences
+and `~/.local/state/tr3x.dev` for drafts, the session map, sync lock and log.
+With `TR3X_STATE_DIR`, the pairing registry stays there and each install
+appends its own suffix, such as `.dev`, for local state. Keep the same
+environment when managing the install.
+
+If you granted this install separate access to shared settings, revoke that
+access before removing it. Run `~/.local/bin/tr3x-dev uninstall` to remove
+its Rex sessions, module and executable. Its preferences and drafts remain,
+along with your T3 pairings and other installs.
 
 ## Other machines that run T3
 

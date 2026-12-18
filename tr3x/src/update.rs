@@ -53,7 +53,7 @@ pub enum Mode {
 }
 
 pub fn mode() -> Mode {
-    if crate::state::preview() {
+    if crate::state::INSTALLATION.get().is_some() {
         return Mode::Off;
     }
     match crate::width::settings()
@@ -66,14 +66,15 @@ pub fn mode() -> Mode {
     }
 }
 
-pub const PREVIEW_UPDATE: &str =
-    "Preview is updated manually. Run the new build’s tr3x install --preview on the Rex host.";
+pub fn manual(name: &str) -> String {
+    format!("Updates are manual. Run the new build’s tr3x install --name {name} on the Rex host.")
+}
 
 /// What `tr3x updates` takes: `auto`, `notify` or `off`, or nothing to say which it is.
 pub fn apply_mode(arg: &str) -> Result<String> {
-    if crate::state::preview() {
-        anyhow::ensure!(arg.trim().is_empty(), "{PREVIEW_UPDATE}");
-        return Ok(PREVIEW_UPDATE.into());
+    if let Some(name) = crate::state::INSTALLATION.get() {
+        anyhow::ensure!(arg.trim().is_empty(), "{}", manual(name));
+        return Ok(manual(name));
     }
     let name = |m: Mode| match m {
         Mode::Auto => "auto: tr3x installs its updates itself",

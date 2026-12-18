@@ -45,6 +45,13 @@ password request never opens a menu.
 
 ## Run your build beside an installed one
 
+To compare the whole interface on the same threads, run
+`target/release/tr3x install --name dev` after building. Connected clients
+will see **T3 Code · Dev**. See [named installs](docs/hosting.md#named-installs)
+for details and removal.
+
+For a temporary sync with its own pairing registry, run the script instead.
+
 ```sh
 TR3X_STATE_DIR=/tmp/tr3x-dev scripts/dev-restart
 ```

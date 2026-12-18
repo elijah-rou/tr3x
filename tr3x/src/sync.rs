@@ -28,13 +28,12 @@ use crate::state::{Disk, Group, Next, State, Window};
 use crate::t3;
 
 pub const SESSION_LABEL: &str = "T3 Code";
-pub const PREVIEW_LABEL: &str = "T3 Code · Preview";
 
 /// The session's name: "T3 Code", or `TR3X_SESSION_LABEL`, for a development sync beside an
 /// installed one.
-fn session_label() -> String {
-    if crate::state::preview() {
-        return PREVIEW_LABEL.into();
+pub(crate) fn session_label() -> String {
+    if let Some(name) = crate::state::INSTALLATION.get() {
+        return format!("{SESSION_LABEL} · {}", crate::state::title(name));
     }
     std::env::var("TR3X_SESSION_LABEL")
         .ok()
@@ -953,7 +952,7 @@ return out
 /// (`TR3X_PASSIVE`) starts panes that only read, beside an installed one.
 fn chat_argv(program: &str, args: &[&str]) -> Value {
     let mut argv = crate::rex::pane_argv(program, args);
-    if crate::state::preview() || std::env::var_os("TR3X_PASSIVE").is_some() {
+    if crate::state::INSTALLATION.get().is_some() || std::env::var_os("TR3X_PASSIVE").is_some() {
         argv.push("--passive".into());
     }
     json!(argv)
@@ -1325,7 +1324,7 @@ impl Syncer {
             group,
             health,
         );
-        if !crate::state::preview() {
+        if crate::state::INSTALLATION.get().is_none() {
             self.closed.append(&mut plan.settle);
         }
         plan.close.append(&mut extra);
@@ -1567,7 +1566,7 @@ pub async fn run(first: bool, log: bool) -> Result<()> {
         log_to_file()?;
     }
     // Once a day: tr3x's and each machine's T3's updates. On `auto`, tr3x installs its own.
-    if !crate::state::preview() {
+    if crate::state::INSTALLATION.get().is_none() {
         tokio::spawn(crate::update::follow());
     }
     // The panes join here rather than each following the shell from T3. Served once, for as

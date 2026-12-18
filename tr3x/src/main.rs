@@ -61,9 +61,6 @@ use crate::t3::Lifecycle;
 #[derive(Parser)]
 #[command(name = "tr3x", version, about = "Rex as the interface to T3 Code.")]
 struct Cli {
-    /// Use the separate Preview installation and its own Rex session.
-    #[arg(long, global = true)]
-    preview: bool,
     /// `KEY=VALUE` for one of tr3x's own settings, as a pane's starter hands them on.
     #[arg(long = "set-env", global = true, hide = true)]
     set_env: Vec<String>,
@@ -388,6 +385,9 @@ enum Command {
     Tabs { args: Vec<String> },
     /// Set up tr3x: the Rex config that runs it, and a first sync.
     Install {
+        /// Install a development copy alongside tr3x, e.g. --name dev for tr3x-dev.
+        #[arg(long, conflicts_with = "update")]
+        name: Option<String>,
         /// As the updater runs it: over the installed tr3x, leaving the session as it is.
         #[arg(long, hide = true)]
         update: bool,
@@ -499,14 +499,7 @@ fn main() {
         // SAFETY: no other thread exists yet.
         unsafe { std::env::set_var("PATH", joined) };
     }
-    let mut cli = Cli::parse();
-    if cli.preview
-        || icons::real_exe()
-            .file_name()
-            .is_some_and(|name| name == "tr3x-preview")
-    {
-        cli.set_env.push("TR3X_PREVIEW=1".into());
-    }
+    let cli = Cli::parse();
     // A pane starts again once the binary it runs is replaced; this is the one it started on.
     icons::note_binary();
     icons::note_resumed();
@@ -694,8 +687,25 @@ fn interactive() -> bool {
 }
 
 async fn run(cli: Cli) -> Result<()> {
+    let requested = match &cli.command {
+        Command::Install { name, .. } => name.as_deref(),
+        _ => None,
+    };
+    if let Some(name) = install::named::select(requested)? {
+        match cli.command {
+            Command::Install { update: false, .. } => return install::named::install(name).await,
+            Command::Uninstall => return install::named::remove(name).await,
+            Command::Doctor => return install::named::doctor().await,
+            Command::Install { update: true, .. } | Command::Update { .. } => {
+                bail!("{}", update::manual(name))
+            }
+            _ => {}
+        }
+    }
     match cli.command {
-        Command::Sync { no_first, log } => sync::run(!no_first && !state::preview(), log).await,
+        Command::Sync { no_first, log } => {
+            sync::run(!no_first && state::INSTALLATION.get().is_none(), log).await
+        }
         Command::Chat { thread, passive } => {
             let role = if reply::own_pane() {
                 chat::Role::Conversation
@@ -1005,13 +1015,7 @@ async fn run(cli: Cli) -> Result<()> {
             println!("{}", tabs::apply(&args)?);
             Ok(())
         }
-        Command::Install { update: false } if state::preview() => install::preview::install().await,
-        Command::Uninstall if state::preview() => install::preview::remove().await,
-        Command::Doctor if state::preview() => install::preview::doctor().await,
-        Command::Install { update: true } | Command::Update { .. } if state::preview() => {
-            bail!("{}", update::PREVIEW_UPDATE)
-        }
-        Command::Install { update } => install::install(update).await,
+        Command::Install { update, .. } => install::install(update).await,
         Command::Update { check, auto, wait } => update::run(check, auto, wait).await,
         Command::Updates { mode } => {
             println!(

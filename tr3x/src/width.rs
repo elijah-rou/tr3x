@@ -96,11 +96,9 @@ fn config_home() -> PathBuf {
 
 /// tr3x's own settings.
 fn ours() -> PathBuf {
-    config_home().join(if crate::state::preview() {
-        "tr3x-preview/settings.json"
-    } else {
-        "tr3x/settings.json"
-    })
+    config_home()
+        .join(crate::state::binary_name())
+        .join("settings.json")
 }
 
 /// T3 Code's client settings, where its Chat width lives.

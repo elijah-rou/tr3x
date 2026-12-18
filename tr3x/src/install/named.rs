@@ -1,6 +1,6 @@
 use std::fs::{self, File};
 use std::io::Write;
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -9,9 +9,37 @@ use serde_json::Value;
 
 use crate::rex::Rex;
 use crate::state::{self, State};
-use crate::sync::{self, PREVIEW_LABEL};
+use crate::sync;
 
-const LOAD: &str = "\nrequire(\"tr3x_preview\")\n";
+fn validate(name: &str) -> Result<()> {
+    ensure!(
+        name.len() <= 24
+            && name.starts_with(|c: char| c.is_ascii_lowercase())
+            && name
+                .bytes()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()),
+        "Use 1–24 lowercase letters or digits, starting with a letter"
+    );
+    Ok(())
+}
+
+fn installed_name(exe: &Path) -> Option<&str> {
+    let name = exe.file_name()?.to_str()?.strip_prefix("tr3x-")?;
+    let bin = super::home().join(".local/bin").canonicalize().ok()?;
+    (exe.parent()? == bin).then_some(name)
+}
+
+pub fn select(requested: Option<&str>) -> Result<Option<&'static str>> {
+    let exe = crate::icons::real_exe();
+    let Some(name) = requested.or_else(|| installed_name(&exe)) else {
+        return Ok(None);
+    };
+    validate(name)?;
+    state::INSTALLATION
+        .set(name.to_owned())
+        .expect("Installation selected twice");
+    Ok(state::INSTALLATION.get().map(String::as_str))
+}
 
 struct FileChange {
     path: PathBuf,
@@ -99,16 +127,6 @@ fn directory(dir: &Path) -> Result<()> {
 
 async fn keymap(rex: &Rex) -> Result<Value> {
     let map: Value = serde_json::from_str(&rex.run(&["keymap", "--json"], None).await?)?;
-    let live = Path::new(
-        map["config"]["path"]
-            .as_str()
-            .context("Rex did not report its config path")?,
-    );
-    ensure!(
-        live == super::config_dir().join("init.lua"),
-        "Rex is using a different config: {}",
-        live.display()
-    );
     ensure!(
         map["diagnostics"].as_array().is_none_or(Vec::is_empty),
         "Rex configuration has diagnostics: {}",
@@ -119,28 +137,31 @@ async fn keymap(rex: &Rex) -> Result<Value> {
 }
 
 fn other_actions(map: &Value) -> std::collections::BTreeMap<&str, &Value> {
+    let prefix = state::action_prefix();
     map["actions"]
         .as_array()
         .unwrap()
         .iter()
         .filter_map(|action| {
             let name = action["name"].as_str()?;
-            (!name.starts_with("t3_preview_")).then_some((name, action))
+            (!name.starts_with(&prefix)).then_some((name, action))
         })
         .collect()
 }
 
 fn registered(map: &Value) -> bool {
+    let prefix = state::action_prefix();
     map["actions"].as_array().unwrap().iter().any(|a| {
         a["name"]
             .as_str()
-            .is_some_and(|name| name.starts_with("t3_preview_"))
+            .is_some_and(|name| name.starts_with(&prefix))
     })
 }
 
 async fn sessions(rex: &Rex) -> Result<Vec<String>> {
     let live = rex.sessions().await?;
     let ids = State::load().sessions();
+    let expected = sync::session_label();
     let mut owned = Vec::new();
     for row in live {
         let Some(id) = row["session_id"].as_str() else {
@@ -149,8 +170,8 @@ async fn sessions(rex: &Rex) -> Result<Vec<String>> {
         if ids.iter().any(|known| known == id) {
             let label = row["label"].as_str().unwrap_or_default();
             ensure!(
-                label == PREVIEW_LABEL || label.starts_with(&format!("{PREVIEW_LABEL} · ")),
-                "Preview session has a different label. Check it in Rex before continuing."
+                label == expected || label.starts_with(&format!("{expected} · ")),
+                "Expected {expected}. Check the session label in Rex before continuing."
             );
             owned.push(id.to_string());
         }
@@ -160,29 +181,43 @@ async fn sessions(rex: &Rex) -> Result<Vec<String>> {
 
 async fn stop() -> Result<()> {
     sync::stop().await;
-    ensure!(sync::running().is_none(), "Preview sync is still running");
+    ensure!(
+        sync::running().is_none(),
+        "Sync is still running for {}",
+        sync::session_label()
+    );
     Ok(())
 }
 
 async fn check(rex: &Rex) -> Result<()> {
     let map = keymap(rex).await?;
     let actions = map["actions"].as_array().unwrap();
+    let prefix = state::action_prefix();
     let panels = crate::actions::ALL
         .iter()
         .filter(|action| matches!(action.args, ["panel", _]))
         .map(|action| action.id);
     for id in std::iter::once("t3_inbox").chain(panels) {
-        let name = format!("t3_preview_{}", id.trim_start_matches("t3_"));
+        let name = format!("{prefix}{}", id.trim_start_matches("t3_"));
         ensure!(
             actions.iter().any(|action| action["name"] == name),
             "Rex has not loaded {name}"
         );
     }
-    ensure!(sync::running().is_some(), "Preview sync is not running");
+    ensure!(
+        sync::running().is_some(),
+        "Sync is not running for {}",
+        sync::session_label()
+    );
     let ids = sessions(rex).await?;
-    ensure!(!ids.is_empty(), "No Preview session in Rex");
+    ensure!(
+        !ids.is_empty(),
+        "Missing Rex session: {}",
+        sync::session_label()
+    );
     println!(
-        "{PREVIEW_LABEL} · {} session(s), {} thread tab(s). Preview updates are manual.",
+        "{} · {} session(s), {} thread tab(s). Updates are manual.",
+        sync::session_label(),
         ids.len(),
         State::load().window_count()
     );
@@ -206,8 +241,9 @@ async fn reload(rex: &Rex, before: &Value, install: bool) -> Result<()> {
     );
     ensure!(
         registered(&after) == install,
-        "Rex did not {} Preview actions",
-        if install { "load" } else { "remove" }
+        "Rex did not {} the actions for {}",
+        if install { "load" } else { "remove" },
+        sync::session_label()
     );
     if install {
         for _ in 0..80 {
@@ -216,10 +252,7 @@ async fn reload(rex: &Rex, before: &Value, install: bool) -> Result<()> {
             }
             tokio::time::sleep(Duration::from_millis(250)).await;
         }
-        bail!(
-            "Preview sync did not start. Check {}",
-            sync::log_path().display()
-        );
+        bail!("Sync did not start. Check {}", sync::log_path().display());
     }
     stop().await?;
     for id in sessions(rex).await? {
@@ -228,70 +261,83 @@ async fn reload(rex: &Rex, before: &Value, install: bool) -> Result<()> {
     Ok(())
 }
 
-async fn change(install: bool) -> Result<()> {
-    ensure!(
-        state::preview() && state::dir() != state::connections(),
-        "Preview needs separate state"
-    );
+async fn change(name: &str, install: bool) -> Result<()> {
     let rex = Rex::find();
     let config = super::config_dir();
-    let bin = super::home().join(".local/bin/tr3x-preview");
-    let dir = state::dir();
-    for path in [&config, bin.parent().unwrap(), &dir] {
-        directory(path)?;
-    }
-    for name in ["state.json", "sync.lock", "sync.log"] {
-        ensure_regular(&dir.join(name))?;
-    }
-    let lock = File::options()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .mode(0o600)
-        .custom_flags(libc::O_NOFOLLOW)
-        .open(dir.join("install.lock"))?;
+    let path = std::env::var_os("REX_CONFIG")
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| config.join("init.lua"));
+    directory(&config)?;
+    let lock = File::open(&config)?;
     lock.try_lock()
-        .context("Another Preview install is in progress")?;
+        .context("Another TR3X install is in progress")?;
     let map = keymap(&rex).await?;
-    let mut init = FileChange::read(config.join("init.lua"), 0o600)?;
-    let mut module = FileChange::read(config.join("tr3x_preview.lua"), 0o600)?;
+    let live = Path::new(
+        map["config"]["path"]
+            .as_str()
+            .context("Rex did not report its config path")?,
+    );
+    ensure!(
+        live == path && path.parent() == Some(&config),
+        "Rex is using a different config: {}",
+        live.display()
+    );
+    let bin = super::bin_path();
+    let dir = state::dir();
+    directory(bin.parent().unwrap())?;
+    directory(&dir)?;
+    ensure!(
+        dir.canonicalize()? != state::connections().canonicalize()?,
+        "A named installation needs separate state"
+    );
+    for file in ["state.json", "sync.lock", "sync.log"] {
+        ensure_regular(&dir.join(file))?;
+    }
+    let module_name = format!("tr3x_{name}");
+    let load = format!("\nrequire(\"{module_name}\")\n");
+    let mut init = FileChange::read(path, 0o600)?;
+    let mut module = FileChange::read(config.join(format!("{module_name}.lua")), 0o600)?;
     let mut exe = FileChange::read(bin.clone(), 0o755)?;
     let text = std::str::from_utf8(init.before.as_deref().unwrap_or_default())?;
-    let existing = text.contains(LOAD);
+    let existing = text.contains(&load);
     if existing {
         ensure!(
-            text.matches(LOAD).count() == 1,
-            "More than one Preview registration in init.lua"
+            text.lines().filter(|s| *s == load.trim()).count() == 1,
+            "More than one registration for {module_name}"
         );
         let content = std::str::from_utf8(
             module
                 .before
                 .as_deref()
-                .context("Missing tr3x_preview.lua")?,
+                .with_context(|| format!("Missing {module_name}.lua"))?,
         )?;
-        ensure!(
-            content.lines().any(|s| s == "local PREVIEW = true")
-                && content.lines().any(|s| s
-                    == format!(
-                        "local TR3X = {}",
-                        crate::actions::quote(&bin.to_string_lossy())
-                    )),
-            "Unrecognized Preview module"
-        );
+        for (key, path) in [("TR3X", &bin), ("STATE", &dir)] {
+            let line = format!(
+                "local {key} = {}",
+                crate::actions::quote(&path.to_string_lossy())
+            );
+            ensure!(
+                content.lines().any(|s| s == line),
+                "Unrecognized {module_name} module"
+            );
+        }
     } else {
         ensure!(
             exe.before.is_none()
                 && module.before.is_none()
                 && !registered(&map)
-                && !text.contains("tr3x_preview"),
-            "Existing Preview files or actions are unmanaged. Nothing was replaced."
+                && !text.contains(&format!("\"{module_name}\""))
+                && !text.contains(&format!("'{module_name}'")),
+            "Existing files or actions for {module_name} are unmanaged. Nothing was replaced."
         );
         ensure!(
             sync::running().is_none(),
-            "A different sync is already using the Preview state directory"
+            "Another sync is already using {}",
+            dir.display()
         );
         if !install {
-            println!("Preview is already removed");
+            println!("{} is already removed", state::binary_name());
             return Ok(());
         }
     }
@@ -299,20 +345,20 @@ async fn change(install: bool) -> Result<()> {
     if install {
         ensure!(
             !crate::t3::hub().envs().is_empty(),
-            "Connect TR3X to T3 Code before installing Preview"
+            "Connect TR3X to T3 Code before installing another copy"
         );
         init.after = Some(
             if existing {
                 text.to_owned()
             } else {
-                format!("{text}{LOAD}")
+                format!("{text}{load}")
             }
             .into_bytes(),
         );
         module.after = Some(super::lua(&bin, &rex.bin).into_bytes());
         exe.after = Some(fs::read(std::env::current_exe()?)?);
     } else {
-        init.after = Some(text.replacen(LOAD, "", 1).into_bytes());
+        init.after = Some(text.replacen(&load, "", 1).into_bytes());
     }
     let changes = if install {
         [exe, module, init]
@@ -358,20 +404,20 @@ async fn change(install: bool) -> Result<()> {
         }
         .await;
         if let Err(why) = restore {
-            return Err(error.context(format!("Could not fully restore Preview: {why:#}")));
+            return Err(error.context(format!("Could not fully restore {module_name}: {why:#}")));
         }
         return Err(error.context("Restored the previous files"));
     }
     if !install {
-        println!("Removed Preview. Kept its settings, drafts and shared T3 connections.");
+        println!("Removed tr3x-{name}. Kept its settings, drafts and shared T3 connections.");
     }
     Ok(())
 }
 
-pub async fn install() -> Result<()> {
-    change(true).await
+pub async fn install(name: &str) -> Result<()> {
+    change(name, true).await
 }
 
-pub async fn remove() -> Result<()> {
-    change(false).await
+pub async fn remove(name: &str) -> Result<()> {
+    change(name, false).await
 }
