@@ -39,7 +39,7 @@ impl Fixture {
                 calls = calls.display()
             ),
         );
-        for tool in ["dirname", "mkdir", "rm", "nohup", "sleep", "cat", "python3"] {
+        for tool in ["dirname", "mkdir", "rm", "nohup", "cat", "python3"] {
             let binary = ["/usr/bin", "/bin"]
                 .map(|root| Path::new(root).join(tool))
                 .into_iter()
@@ -76,8 +76,13 @@ impl Fixture {
     /// environment, so a Rex installed on the machine running the tests is never found.
     fn command(&self) -> Command {
         let dir = self.root.path();
+        let wait_for_sync = r#"
+            sleep() { [ "$1" = 1 ] && wait "$!"; }
+            . "$0"
+        "#;
         let mut command = Command::new("/bin/sh");
         command
+            .args(["-c", wait_for_sync])
             .arg(dir.join("checkout/scripts/dev-restart"))
             .env("PATH", dir.join("bin"))
             .env("TR3X_STATE_DIR", dir.join("state"))
@@ -119,11 +124,16 @@ fn a_failed_build_restarts_nothing_and_says_why() {
     );
 }
 
+fn assert_synced(out: &Output) {
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(out.stdout, b"synced\n");
+}
+
 #[test]
 fn a_good_build_closes_the_old_sessions_and_starts_sync_again() {
     let fixture = Fixture::new(0);
     let out = fixture.run();
-    assert!(out.status.success(), "{out:?}");
+    assert_synced(&out);
     let calls = fixture.calls();
     let lines: Vec<&str> = calls.lines().collect();
     assert!(lines[0].starts_with("cargo build --release"), "{calls}");
@@ -199,7 +209,7 @@ fn rex_on_the_path_is_used_where_there_is_no_mac_app() {
     let dir = fixture.root.path();
     std::fs::rename(dir.join("rex"), dir.join("bin/rex")).unwrap();
     let out = fixture.command().output().unwrap();
-    assert!(out.status.success(), "{out:?}");
+    assert_synced(&out);
     assert!(
         fixture.calls().contains("rex --autostart=false kill s1"),
         "{}",
@@ -222,7 +232,7 @@ fn a_rex_beside_the_terminal_is_used_before_one_on_the_path() {
         .env("CALLS", dir.join("calls"))
         .output()
         .unwrap();
-    assert!(out.status.success(), "{out:?}");
+    assert_synced(&out);
     let calls = fixture.calls();
     assert!(calls.contains("rex --autostart=false kill s1"), "{calls}");
     assert!(!calls.contains("path-rex"), "{calls}");
@@ -238,7 +248,7 @@ fn a_session_that_wont_close_is_named_not_swallowed() {
         .env("TR3X_REX", dir.join("rex"))
         .output()
         .unwrap();
-    assert!(out.status.success(), "{out:?}");
+    assert_synced(&out);
     let said = String::from_utf8_lossy(&out.stderr);
     assert!(said.contains("couldn't close Rex session s1"), "{said}");
 }
