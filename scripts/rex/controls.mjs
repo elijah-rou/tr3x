@@ -23,10 +23,10 @@ export async function shortcut({ key, chat, pick }) {
   await pick("Settle thread", false, "Thread controls · Idle");
 }
 
-export async function native({ run, block_id, pick, has, action, response, preview, chat, key }) {
+export async function native({ submit, pick, has, action, response, preview, chat, key }) {
   key(chat, "ctrl+d");
   await pick("Settle thread", false);
-  run("send", "--submit", "-b", block_id, "/controls");
+  submit(chat, "/controls");
   await pick(has("copy") ? "Copy…" : "Settle thread", false);
   if (preview && has("copy")) {
     const nested = action("controls");
