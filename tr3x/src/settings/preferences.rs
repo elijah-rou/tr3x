@@ -263,10 +263,10 @@ pub(super) fn local() -> Vec<Preference> {
         ages.push((json!(current), current.clone()));
     }
     add("openTabsIdle", "Park idle tabs after", json!(current), ages);
-    if state::preview() {
+    if state::INSTALLATION.get().is_some() {
         prefs.push(Preference {
             target: Target::ManualUpdate,
-            title: "Preview updates",
+            title: "TR3X updates",
             current: Value::Null,
             options: vec![],
         });

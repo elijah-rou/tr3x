@@ -110,12 +110,11 @@ fn key(parent: &str, identity: impl Hash) -> String {
     format!("{parent}/{:016x}", hash.finish())
 }
 
-fn product() -> &'static str {
-    if state::preview() {
-        "TR3X Preview"
-    } else {
-        "TR3X"
-    }
+fn product() -> String {
+    state::INSTALLATION.get().map_or_else(
+        || "TR3X".into(),
+        |name| format!("TR3X {}", state::title(name)),
+    )
 }
 
 struct Menu<'a> {
@@ -138,18 +137,17 @@ enum Step {
 impl Menu<'_> {
     fn home(&self) -> Page {
         let scope = if self.writable { "Shared" } else { "Read only" };
-        let title = if state::preview() {
-            "Settings · Preview"
-        } else {
-            "Settings"
-        };
+        let title = state::INSTALLATION.get().map_or_else(
+            || "Settings".into(),
+            |name| format!("Settings · {}", state::title(name)),
+        );
         Page::new(
-            title,
+            &title,
             "Choose what to change",
             vec![
                 row("thread", "Thread", &self.settings.summary(&self.config, 54)),
                 row("shared", "T3 Code", &format!("{} · {scope}", self.name)),
-                row("local", product(), "Display, Reply, idle tabs and updates"),
+                row("local", &product(), "Display, Reply, idle tabs and updates"),
                 row(
                     "connections",
                     "Connections",
@@ -219,7 +217,7 @@ impl Menu<'_> {
                 preferences::shared(&self.config),
             ),
             "local" => (
-                product().into(),
+                product(),
                 "Only this installation on the Rex host",
                 preferences::local(),
             ),
@@ -228,7 +226,7 @@ impl Menu<'_> {
         let context = (
             self.machine,
             self.thread,
-            state::preview(),
+            state::INSTALLATION.get(),
             self.name.as_str(),
         );
         let field_id = |p: &Preference| {
@@ -293,12 +291,18 @@ impl Menu<'_> {
                 ],
             );
         }
-        if pref.target == Target::ManualUpdate {
+        if pref.target == Target::ManualUpdate
+            && let Some(name) = state::INSTALLATION.get()
+        {
             return Page::new(
                 pref.title,
                 "Run with the new build",
                 vec![
-                    row(scope, "Update on the Rex host", "tr3x install --preview"),
+                    row(
+                        scope,
+                        "Update on the Rex host",
+                        &format!("tr3x install --name {name}"),
+                    ),
                     back,
                 ],
             );
@@ -307,14 +311,14 @@ impl Menu<'_> {
             let help = if self.local {
                 access::enable_hint()
             } else {
-                "Use T3 Code on this machine"
+                "Use T3 Code on this machine".into()
             };
             return Page::new(
                 "T3 Code · Read only",
                 &self.name,
                 vec![
                     row(scope, pref.title, pref.value()),
-                    row(scope, "Shared settings require access", help),
+                    row(scope, "Shared settings require access", &help),
                     back,
                 ],
             );

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 
 export function checkPrompt({ prompt }) {
   if (prompt.title === "Prompt suggestions" && prompt.items.some(row => row.title === "Off")) {
@@ -14,14 +14,16 @@ export function checkPrompt({ prompt }) {
   }
 }
 
-export async function shortcut({ key, chat, pick, preview }) {
+const title = name => name[0].toUpperCase() + name.slice(1);
+
+export async function shortcut({ key, chat, pick, installation }) {
   key(chat, "ctrl+,");
-  await pick("Connections", false, preview ? "Settings · Preview" : "Settings");
+  await pick("Connections", false, installation ? "Settings · " + title(installation) : "Settings");
 }
 
-export async function native({ preview, home, action, pick, response, submit, chat, until, prompts, config, responses, changes, layers, has }) {
-  const name = preview ? "TR3X Preview" : "TR3X";
-  const path = home + "/config/" + (preview ? "tr3x-preview" : "tr3x") + "/settings.json";
+export async function native({ installation, home, action, pick, response, submit, chat, until, prompts, config, responses, changes, layers, has }) {
+  const name = installation ? "TR3X " + title(installation) : "TR3X";
+  const path = home + "/config/" + (installation ? "tr3x-" + installation : "tr3x") + "/settings.json";
   const open = action(has("controls") ? "controls" : "settings");
   if (has("controls")) await pick("Settings…");
   await pick("Thread");
@@ -37,7 +39,7 @@ export async function native({ preview, home, action, pick, response, submit, ch
   await pick("Done");
   await response(display);
   assert.equal(JSON.parse(readFileSync(path)).chatWidth, "wide");
-  if (preview) {
+  if (installation) {
     const readOnly = action("settings");
     await pick("T3 Code");
     await pick("Prompt suggestions");
@@ -45,7 +47,10 @@ export async function native({ preview, home, action, pick, response, submit, ch
     await response(readOnly);
     const manual = action("settings");
     await pick(name);
-    await pick("Preview updates");
+    await pick("TR3X updates");
+    await until(() => prompts.length, () => "Missing update command");
+    const update = prompts[0].prompt.items.find(item => item.title === "Update on the Rex host");
+    assert.equal(update?.subtitle, `tr3x install --name ${installation}`);
     await pick("Update on the Rex host", false);
     await response(manual);
     return;
@@ -111,7 +116,10 @@ export async function terminal({ slash, shows, key, layers, until, home }) {
 export async function after(ctx) {
   const { home, server, binary, env, changes, exchange, unexpected, has } = ctx;
   const dir = home + "/host";
-  const preview = has("preview") ? dir + ".preview" : dir;
+  const named = has("install");
+  const state = named ? dir + ".review" : dir;
+  const exe = named ? home + "/.local/bin/tr3x-review" : binary;
+  if (named) copyFileSync(binary, exe);
   const data = home + "/t3/userdata";
   mkdirSync(dir);
   mkdirSync(data, { recursive: true });
@@ -135,7 +143,7 @@ export async function after(ctx) {
     '  *) exit 1 ;;', 'esac', "",
   ].join("\n"), { mode: 0o700 });
   async function command(...args) {
-    const proc = Bun.spawn([binary, ...(has("preview") ? ["--preview"] : []), ...args], {
+    const proc = Bun.spawn([exe, ...args], {
       cwd: home, stdout: "pipe", stderr: "pipe", timeout: 12000,
       env: { ...env, TR3X_STATE_DIR: dir, TR3X_T3_COMMAND: t3 },
     });
@@ -145,7 +153,7 @@ export async function after(ctx) {
     return out;
   }
   const before = changes.length;
-  const file = preview + "/settings-access.json";
+  const file = state + "/settings-access.json";
   assert.match(await command("settings-access"), /read only/);
   assert(!existsSync(file));
   writeFileSync(data + "/environment-id", "other");

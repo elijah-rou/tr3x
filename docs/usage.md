@@ -112,7 +112,7 @@ to go back without saving.
 | --- | --- |
 | **Thread** | Model, effort when supported, and access for this T3 thread. During a turn, access is locked and model or effort choices wait for the next message in this installation. |
 | **T3 Code** | Shared preferences on the named T3 server. You can review the default model for new threads, prompt suggestions, response display, auto-settle interval, worktree defaults, provider updates, wake behavior and background activity when supported. |
-| **TR3X** (or **TR3X Preview** in a side-by-side installation) | Chat width, status line, finished turns, Reply layout, idle tabs and updates for this installation. Preview updates are manual. Parked threads remain accessible from Find Thread. |
+| **TR3X** (with its name for a development install) | Chat width, status line, finished turns, Reply layout, idle tabs and updates for this installation. Named builds update manually. Parked threads remain accessible from Find Thread. |
 | **Connections** | The active machine and other machines known to this installation. Open a thread on another machine to use its settings. |
 
 A shared change shows the previous and proposed values. **Cancel** is selected

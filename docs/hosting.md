@@ -67,7 +67,7 @@ To remove this connection, run
 `tr3x settings-access revoke` on the host.
 The command revokes only this installation's separate session. When it
 expires, shared settings return to read-only until you enable access again.
-For a side-by-side installation, use the executable for the intended session.
+For a named install, run its own executable, such as `tr3x-dev settings-access status`.
 If a pairing already grants writes, these commands leave that pairing alone.
 
 ## Move the host

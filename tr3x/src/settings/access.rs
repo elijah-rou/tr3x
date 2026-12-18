@@ -83,12 +83,9 @@ impl Grant {
     }
 }
 
-pub(super) fn enable_hint() -> &'static str {
-    if state::preview() {
-        "On the host run tr3x-preview settings-access enable"
-    } else {
-        "On the host run tr3x settings-access enable"
-    }
+pub(super) fn enable_hint() -> String {
+    let bin = state::binary_name();
+    format!("On the host run {bin} settings-access enable")
 }
 
 pub(super) fn writable(client: &Env) -> bool {

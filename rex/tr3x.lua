@@ -1,23 +1,22 @@
 -- tr3x: T3 Code in Rex. Installed by `tr3x install`, loaded from init.lua with
 -- require("tr3x"). Each action acts on the T3 thread whose window has focus.
 local TR3X = @TR3X@
-local PREVIEW = @PREVIEW@
+local INSTALLATION = @INSTALLATION@
 local STATE = @STATE@
 -- The Rex, T3 and state directory install found, for everything tr3x runs from here.
 local ENV = { TR3X_REX = @REX@, T3CODE_HOME = @T3HOME@, TR3X_STATE_DIR = @PAIRS@ }
-if PREVIEW then ENV.TR3X_PREVIEW = "1" end
 
 local function action_name(name)
-  if PREVIEW then return "t3_preview_" .. name:sub(4) end
+  if INSTALLATION then return INSTALLATION.prefix .. name:sub(4) end
   return name
 end
 
 local function register(spec)
-  if PREVIEW then
+  if INSTALLATION then
     if spec.name == "t3_update" then return end
     spec.name = action_name(spec.name)
-    spec.title = "Preview · " .. spec.title
-    spec.category = "T3 Code · Preview"
+    spec.title = INSTALLATION.title .. " · " .. spec.title
+    spec.category = "T3 Code · " .. INSTALLATION.title
   end
   rex.action(spec)
 end
@@ -550,7 +549,7 @@ register{
 -- Keys for what you reach for from anywhere (⌃⌘T is bound with Fit to This Device).
 -- Everything else is in the palette under T3 Code and in Reply's `/` commands; bind any of it
 -- yourself in init.lua.
-if not PREVIEW then
+if not INSTALLATION then
   rex.bind("ctrl+cmd+i", "t3_inbox")
   rex.bind("ctrl+cmd+n", "t3_new")
   rex.bind("ctrl+cmd+o", "t3_project")
@@ -603,7 +602,7 @@ register{
     end
   end,
 }
-if not PREVIEW then rex.bind("ctrl+cmd+t", "t3_fit") end
+if not INSTALLATION then rex.bind("ctrl+cmd+t", "t3_fit") end
 
 -- Pairs another machine that runs T3, in a floating window: over SSH, or with a pasted link.
 register{
