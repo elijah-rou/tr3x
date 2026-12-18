@@ -80,8 +80,8 @@ local function items(args)
 end
 
 -- A floating layer over the thread, running tr3x.
-local function layer(ctx, label, bounds, argv)
-  local _, err = rex.session.new_layer{ session_id = ctx.session_id, bounds = bounds, focus = true,
+local function layer(ctx, label, bounds, argv, defer_focus)
+  local _, err = rex.session.new_layer{ session_id = ctx.session_id, bounds = bounds, focus = not defer_focus,
     layout = { block = { flavor = "com.superlogical.terminal.shell", label = label,
       options = { shell = "none", login = false, command = pane(argv) } } } }
   rex.session.disown_block{ session_id = ctx.session_id }
@@ -91,6 +91,76 @@ end
 -- The thread actions that ask in the palette, by name. Each returns false when Rex couldn't
 -- ask, and its floating window opens instead.
 local ASK = {}
+
+local function only_app(ctx)
+  local list = rex.call("client.list", {})
+  local app, caller
+  for _, c in ipairs((list and list.clients) or {}) do
+    if c.client_id == ctx.client_id and c.info then caller = c.info.kind end
+    if c.info and c.info.kind == "app" and c.connection_state ~= "lost" then
+      if app then return false end
+      app = c
+    end
+  end
+  if not app or app.connection_state ~= "connected" then return false end
+  if app.client_id == ctx.client_id then return app end
+  if caller == "cli" then
+    for _, id in ipairs(app.session_ids or {}) do
+      if id == ctx.session_id then return app end
+    end
+  end
+  return false
+end
+
+local PANEL = { 0.08, 0.1, 0.84, 0.8 }
+local NOTICE = { 0.2, 0.4, 0.6, 0.16 }
+local WIDE = { 0.04, 0.05, 0.92, 0.90 }
+
+local function run_command(action)
+  local _, err = rex.invoke(action)
+  if err then error(err, 0) end
+end
+
+local function pick_panel(ctx, view, route, navigation)
+  if not only_app(ctx) then return false end
+  local data = trim(tr3x(ctx, { "panel", view, "--items" }))
+  local app = only_app(ctx)
+  if data == "null" or not app then return false end
+  local prompt = rex.json.decode(data)
+  local actions = {}
+  for _, cmd in ipairs(navigation or {}) do
+    local id = "go:" .. cmd[1]
+    table.insert(prompt.items, { id = id, title = cmd[2], icon = cmd[3] })
+    actions[id] = action_name("t3_" .. cmd[1])
+  end
+  local choice, why = rex.ui.pick(prompt)
+  if choice == nil then return not unasked(why) end
+  local current = only_app(ctx)
+  if not current or current.client_id ~= app.client_id then return true end
+  if actions[choice] then
+    run_command(actions[choice])
+    return true
+  end
+  local args = { "panel", view, "--choice", choice }
+  local bounds = PANEL
+  if route then
+    bounds = route(choice, ctx, app, args)
+    if not bounds then return true end
+  end
+  table.insert(args, "--block")
+  table.insert(args, ctx.block_id)
+  local defer_focus = bounds ~= NOTICE and app.info.platform == "macos"
+  if defer_focus then table.insert(args, "--focus-after-picker") end
+  layer(ctx, prompt.title, bounds, args, defer_focus)
+  return true
+end
+
+ASK.t3_inspect = function(ctx) return pick_panel(ctx, "inspect") end
+ASK.t3_copy = function(ctx)
+  return pick_panel(ctx, "copy", function(choice)
+    return choice:match("^expand:") and WIDE or NOTICE
+  end)
+end
 
 ASK.t3_rename = function(ctx)
   local current = trim(tr3x(ctx, { "title" }))
@@ -141,14 +211,20 @@ local function layer_action(name, title, args, keywords)
     title = title,
     category = "T3 Code",
     keywords = keywords,
-    run = function(ctx)
+    args = args[1] == "panel" and ASK[name] and { tr3x_state = "string?" } or nil,
+    run = function(ctx, request)
       if not ctx.block_id then error(NO_THREAD, 0) end
+      if args[1] == "panel" and ASK[name] and request.tr3x_state then
+        return { handled = request.tr3x_state == STATE and native() and ASK[name](ctx) }
+      end
       if ASK[name] and native() and ASK[name](ctx) then return end
       local argv = {}
       for _, a in ipairs(args) do table.insert(argv, a) end
       table.insert(argv, "--block")
       table.insert(argv, ctx.block_id)
-      layer(ctx, title, { 0.2, 0.3, 0.6, 0.3 }, argv)
+      local bounds = args[1] == "panel" and PANEL or { 0.2, 0.3, 0.6, 0.3 }
+      if name == "t3_copy" then bounds = WIDE end
+      layer(ctx, title, bounds, argv)
     end,
   }
 end

@@ -43,6 +43,8 @@ pub async fn session_here() -> Option<String> {
 /// for the app's to come back.
 pub const NO_AUTOSTART: [&str; 1] = ["--autostart=false"];
 
+pub const PROMPT_ITEMS: usize = 2000;
+
 #[derive(Clone, Debug)]
 pub struct Rex {
     pub bin: PathBuf,
@@ -204,6 +206,131 @@ impl Rex {
     /// Runs a Lua script against `session` and returns what it returned.
     pub async fn lua(&self, session: &str, script: &str) -> Result<Value> {
         self.json(&["do", "-s", session, "-"], Some(script)).await
+    }
+
+    pub async fn reply_picker(&self, block: &str, thread: &str, view: &str) -> Result<bool> {
+        let Some(session) = session_here().await else {
+            return Ok(false);
+        };
+        if !crate::state::State::load().groups.values().any(|group| {
+            group.session_id.as_ref() == Some(&session) && group.windows.contains_key(thread)
+        }) {
+            return Ok(false);
+        }
+        let prefix = if crate::state::preview() {
+            "t3_preview_"
+        } else {
+            "t3_"
+        };
+        let action = format!("{prefix}{view}");
+        let Ok(map) = self.json(&["keymap", "--json"], None).await else {
+            return Ok(false);
+        };
+        let supports_reply = map["actions"].as_array().is_some_and(|actions| {
+            actions.iter().any(|a| {
+                a["name"] == action && a["args"]["properties"]["tr3x_state"]["type"] == "string"
+            })
+        });
+        if !supports_reply {
+            return Ok(false);
+        }
+        let dir = crate::state::dir();
+        let Some(state) = dir.to_str() else {
+            return Ok(false);
+        };
+        let args = serde_json::json!({ "tr3x_state": state }).to_string();
+        let text = self
+            .run_with_timeout(
+                &[
+                    "do",
+                    "-s",
+                    &session,
+                    "-b",
+                    block,
+                    &action,
+                    "--args",
+                    &args,
+                    "--json",
+                    "--timeout",
+                    "25m",
+                ],
+                None,
+                25 * 60 + 5,
+            )
+            .await?;
+        let result: Value = serde_json::from_str(&text).context("Reading the Rex picker result")?;
+        result["handled"]
+            .as_bool()
+            .context("Rex didn't say whether it showed the picker")
+    }
+
+    pub async fn focus_picker_layer(&self, source: &str) -> Result<()> {
+        let Some((session, panel)) = here().await else {
+            return Ok(());
+        };
+        if panel == source {
+            return Ok(());
+        }
+        let script = format!(
+            r#"local source, panel = {}, {}
+local view = assert(rex.session.view{{}})
+for _, w in ipairs(view.windows) do
+  if w.window_id == view.active_window_id and w.focused_block_id == source then
+    local front = w.layers[#w.layers]
+    if front.kind == "floating" and front.state ~= "minimized" and front.blocks[1].block_id == panel then
+      assert(rex.session.focus_block{{ block_id = panel }})
+    end
+  end
+end
+return {{}}"#,
+            lua_str(source),
+            lua_str(&panel)
+        );
+        self.lua(&session, &script).await?;
+        Ok(())
+    }
+
+    pub async fn layer(
+        &self,
+        block: &str,
+        title: &str,
+        bounds: [f32; 4],
+        args: &[&str],
+    ) -> Result<()> {
+        let session = self.session_of(block).await?;
+        let view = self.inspect(&session).await?;
+        let window = view["windows"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|w| {
+                w["layers"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .flat_map(|l| l["blocks"].as_array().into_iter().flatten())
+                    .any(|b| b["block_id"] == block)
+            })
+            .and_then(|w| w["window_id"].as_str())
+            .context("that block isn't in this session")?
+            .to_string();
+        let exe = crate::icons::real_exe().to_string_lossy().into_owned();
+        let data = serde_json::json!({
+            "argv": pane_argv(&exe, args),
+            "window": window, "title": title, "bounds": bounds,
+        });
+        let script = format!(
+            r#"local d = rex.json.decode({})
+local _, err = rex.session.new_layer{{ window_id = d.window, bounds = d.bounds, focus = true,
+  layout = {{ block = {{ flavor = "com.superlogical.terminal.shell", label = d.title,
+    options = {{ shell = "none", login = false, command = d.argv }} }} }} }}
+rex.session.disown_block{{}}
+if err then error(err, 0) end
+return {{}}"#,
+            lua_str(&data.to_string())
+        );
+        self.lua(&session, &script).await?;
+        self.show_on_phones(&session).await
     }
 
     /// Shows a layer just opened with `focus = true` on the phones looking at `session`. A Mac
