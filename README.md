@@ -31,8 +31,9 @@ its own: every message, approval and setting goes to T3.
 9. **Limits and status.** A thread stopped on its usage limit says when it resets. `/status on`
    adds context left, prompt cache, pull request checks and usage under Reply. Off, Reply still
    warns when the context runs low.
-10. **Updates itself.** tr3x updates in the background. `/update` updates T3 on any machine and
-    the Rex app on each Mac attached to it.
+10. **Updates.** The regular install updates itself in the background. Enter `/update` in
+    **New Thread** or **Reply** to review updates for tr3x, T3 and Rex. A named install
+    shows its manual update command. Neither action sends a message.
 
 ## Compare a development build
 

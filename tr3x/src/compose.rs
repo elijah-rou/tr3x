@@ -1504,16 +1504,7 @@ impl Composer {
                 Ok(note) => self.note(note, false),
                 Err(e) => self.note(format!("{e:#}"), true),
             },
-            "update" if let Some(name) = crate::state::INSTALLATION.get() => {
-                self.note(crate::update::manual(name), false)
-            }
-            "update" => match std::env::var("REX_BLOCK") {
-                Ok(block) => self.spawn(async move {
-                    crate::update::open_layer(&block).await?;
-                    Ok(String::new())
-                }),
-                Err(_) => self.note("Run this in Rex, or `tr3x update` in a terminal", true),
-            },
+            "update" => self.spawn(crate::update::prompt()),
             "details" => match crate::width::apply_details(arg) {
                 Ok(note) => {
                     self.details_set = Some(crate::width::details());

@@ -66,8 +66,30 @@ pub fn mode() -> Mode {
     }
 }
 
+fn install_command(name: &str) -> String {
+    format!("tr3x install --name {name}")
+}
+
 pub fn manual(name: &str) -> String {
-    format!("Updates are manual. Run the new build’s tr3x install --name {name} on the Rex host.")
+    format!(
+        "Updates are manual. Run the new build’s {} on the Rex host.",
+        install_command(name)
+    )
+}
+
+pub async fn prompt() -> Result<String> {
+    if let Some(name) = crate::state::INSTALLATION.get() {
+        return Ok(format!(
+            "{} · Use the new build on the Rex host",
+            install_command(name)
+        ));
+    }
+    let block = std::env::var("REX_BLOCK")
+        .ok()
+        .filter(|block| !block.is_empty())
+        .context("Run this in Rex, or `tr3x update` in a terminal")?;
+    open_layer(&block).await?;
+    Ok(String::new())
 }
 
 /// What `tr3x updates` takes: `auto`, `notify` or `off`, or nothing to say which it is.

@@ -60,6 +60,7 @@ enum Loaded {
     Logos(HashMap<String, Icon>),
     Branches(String, Vec<Value>, bool),
     Launched(Result<String, String>),
+    Updates(Result<String, String>),
     /// A folder T3 took as a project, or why it didn't.
     Added(Result<Value, String>),
     /// The machines on the tailnet that run T3 and aren't paired.
@@ -106,7 +107,6 @@ struct NewThread {
     logos: HashMap<String, Icon>,
     editor: Editor,
     escape: Escape,
-    /// The `/` menu: the provider's commands and skills, as in Reply.
     slash: Slash,
     focus: Option<usize>,
     menu: Option<(Field, Menu)>,
@@ -1048,7 +1048,7 @@ return {{}}"#,
             for line in menu.lines(&mut self.painter, top, width, room) {
                 lines.push(format!("{pad}{line}"));
             }
-        } else if self.welcome {
+        } else if self.welcome && self.note.is_none() {
             lines.push(String::new());
             lines.push(String::new());
             let keys = [
@@ -1063,9 +1063,15 @@ return {{}}"#,
             lines.push(format!("{pad}{}", text.join("    ")));
         }
         if let Some((note, error)) = &self.note {
-            let color = if *error { RED } else { DIM };
-            lines.push(String::new());
-            lines.push(format!("{pad}{color}{}{RESET}", fit(note, width)));
+            let (color, rows) = if *error {
+                (RED, vec![fit(note, width)])
+            } else {
+                (DIM, wrap(&note.chars().collect::<Vec<_>>(), 0, width).0)
+            };
+            if lines.len() + rows.len() < self.rows {
+                lines.push(String::new());
+            }
+            lines.extend(rows.iter().map(|row| format!("{pad}{color}{row}{RESET}")));
         } else if self.launching {
             lines.push(String::new());
             lines.push(format!("{pad}{BLUE}●{RESET} {DIM}Starting…{RESET}"));
@@ -1297,13 +1303,23 @@ return {{}}"#,
         if self.launching {
             return;
         }
+        let prompt = self.editor.string();
+        let trimmed = prompt.trim();
+        if trimmed == "/update" && !self.slash.is_theirs(trimmed) {
+            self.editor.take();
+            let tx = self.tx.clone();
+            tokio::spawn(async move {
+                let result = crate::update::prompt().await.map_err(|e| format!("{e:#}"));
+                let _ = tx.send(Loaded::Updates(result));
+            });
+            return;
+        }
         // The machine picked last isn't in yet: the launch would go to the one before it.
         if let Some(env) = &self.pending {
             self.note = Some((format!("Loading {}…", env.name()), false));
             return;
         }
-        let prompt = self.editor.string();
-        if prompt.trim().is_empty() {
+        if trimmed.is_empty() {
             return;
         }
         if self.images.preparing() {
@@ -1847,7 +1863,12 @@ pub async fn run(welcome: bool, env: Option<String>, start: Start) -> Result<()>
                             let _ = t.send(Loaded::Icons(icons::projects(&c, &projects).await));
                         });
                     }
-                    Loaded::Added(Err(e)) => ui.note = Some((e, true)),
+                    Loaded::Added(Err(e)) | Loaded::Updates(Err(e)) => ui.note = Some((e, true)),
+                    Loaded::Updates(Ok(note)) => {
+                        if !note.is_empty() && ui.editor.text.is_empty() {
+                            ui.note = Some((note, false));
+                        }
+                    }
                     Loaded::Branches(project, refs, repo) => {
                         ui.branches.insert(project, (refs, repo));
                         ui.pick_base();
@@ -2153,6 +2174,26 @@ mod tests {
         assert_eq!(ui.pending.as_ref().map(|p| p.id()), Some("c"));
         ui.switched(second, loaded(&m[2]));
         assert_eq!(ui.client.id(), "c");
+    }
+
+    #[tokio::test]
+    async fn update_paths_and_messages_are_still_first_messages() {
+        let (mut ui, _) = screen();
+        pick(&mut ui, "b");
+        for text in [
+            "/updates",
+            "/update.md",
+            "/update/notes",
+            "/update this",
+            "run /update",
+        ] {
+            ui.editor.clear();
+            ui.editor.insert(text);
+            ui.slash.sync(&ui.editor, None, None, &Value::Null);
+            ui.key(KeyCode::Enter.into());
+            assert_eq!(ui.editor.string(), text);
+            assert_eq!(ui.note.as_ref().unwrap().0, "Loading B…");
+        }
     }
 
     #[tokio::test]

@@ -1,7 +1,62 @@
 import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { fixture } from "../rex-fixture.mjs";
 
-export async function after({ home, env, shell, thread, binary, rex, run, submit, until, shows, key, palette, commands, has }) {
+fixture.env.TR3X_RELEASES = "file://" + fixture.home + "/release.json";
+
+async function newThreadUpdates({ home, binary, run, until, shows, commands, unexpected }, stable, dev) {
+  const regular = home + "/.local/bin/tr3x";
+  copyFileSync(binary, regular);
+  writeFileSync(home + "/tailscale", "#!/bin/sh\nexit 1\n", { mode: 0o700 });
+  const archive = process.platform === "darwin" ? "tr3x-macos-universal" :
+    process.arch === "arm64" ? "tr3x-linux-aarch64" : "tr3x-linux-x86_64";
+  writeFileSync(home + "/release.json", JSON.stringify({
+    tag_name: "v99.0.0",
+    assets: [".tar.gz", ".tar.gz.sha256"].map(ext => ({
+      name: archive + ext, browser_download_url: "file://" + home + "/unused",
+    })),
+  }));
+  const count = commands.length;
+  for (const exe of [regular, dev]) {
+    const result = JSON.parse(run("new", "--json", "--shell=none", "--keep-open", "--",
+      exe, "--set-env", "TR3X_STATE_DIR=" + stable, "new", "--project", "atlas", "--welcome"));
+    const session = result.session_id;
+    const pane = { session, block: result.initial_windows[0].block_ids[0] };
+    const layers = () => JSON.parse(run("block", "ls", "-s", session, "--json")).blocks;
+    await shows(pane, "Ask anything");
+    if (exe === dev) {
+      const args = { columns: 38, rows: 10, cell_width_px: 8, cell_height_px: 16 };
+      run("api", "call", "-s", session, "com.superlogical.terminal.resize", JSON.stringify({ block_id: pane.block, args }));
+    }
+    run("send", "-b", pane.block, "/update");
+    await shows(pane, exe === regular ? "Update tr3x, T3 and Rex" : "Manual update");
+    run("send-key", "-s", session, "enter");
+    if (exe === regular) {
+      const layer = await until(() => layers().find(b => b.block_id !== pane.block), () => "Missing Updates window");
+      const updates = { session, block: layer.block_id };
+      await shows(updates, "Enter updates");
+      await shows(updates, "99.0.0");
+      await shows(updates, "T3 0.1.17");
+      assert.equal(unexpected.shift(), "server.getNpmRelease");
+      run("send-key", "-s", session, "esc");
+      await until(() => layers().length === 1, () => "Updates is still open");
+    } else {
+      await shows(pane, "tr3x install --name dev");
+      await shows(pane, "Rex host");
+      assert.equal(layers().length, 1);
+    }
+    await shows(pane, "Ask anything");
+    run("send", "-s", session, "First draft");
+    await shows(pane, "First draft");
+    assert.equal(commands.length, count);
+    assert.deepEqual(unexpected, []);
+    run("kill", session);
+  }
+  console.log("New Thread handled /update locally and kept the composer ready in regular and named installs");
+}
+
+export async function after(ctx) {
+  const { home, env, shell, thread, binary, rex, run, submit, until, shows, key, palette, commands, has } = ctx;
   const stable = home + "/regular";
   const dev = stable + ".dev";
   const exe = home + "/.local/bin/tr3x-dev";
@@ -112,6 +167,7 @@ export async function after({ home, env, shell, thread, binary, rex, run, submit
     await assert.rejects(cli(exe, "updates", "auto"), /install --name dev/);
     await assert.rejects(cli(exe, "update"), /install --name dev/);
     assert.match(await cli(exe, "doctor"), /Dev/);
+    await newThreadUpdates(ctx, stable, exe);
     assert.equal(readFileSync(ordinary, "utf8"), settings);
     run("config", "reload");
     await cli(binary, "install", "--name", "dev");
@@ -120,6 +176,8 @@ export async function after({ home, env, shell, thread, binary, rex, run, submit
     const layer = view.windows.find(w => w.window_id === testWindow.windowId).layers[0];
     const chat = { session: testId, block: layer.blocks[0].block_id };
     await shows(chat, "Bounded retries");
+    submit(chat, "/update");
+    await shows(chat, "tr3x install --name dev");
     const layers = () => JSON.parse(run("block", "ls", "-s", testId, "--json")).blocks;
     if (process.platform === "linux") {
       const request = JSON.stringify({ block_id: chat.block, args: {} });
