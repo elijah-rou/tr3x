@@ -11,37 +11,8 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
 
-With Actions enabled, CI runs the last three on pull requests. Tests use a fake T3
-server, so they don't need T3 running.
-
-## Exercise the Rex interface
-
-After the release build, run the following from the repository root with a recent Rex
-CLI and [Bun](https://bun.sh) 1.3.13 or later. You can pass a binary path as the first argument.
-Set `TR3X_REX` if the CLI is outside PATH and the usual Mac app locations.
-
-```sh
-bun scripts/verify-rex.mjs
-```
-
-The script lists the features it will exercise and exits with status zero
-only after all checks pass. Each file under `scripts/rex/` exercises one
-feature. Run the same command with any combination of these features.
-When two menus link to each other, the suite also checks the handoff.
-
-The tests create a disposable Rex server and a synthetic T3 with its own
-home, state, credentials, clipboard and Unix socket. They load the build’s
-Lua actions with sync disabled. A simulated app checks Rex prompts and
-keyboard focus. Terminal captures and the simulated app cannot establish
-how a specific Mac release draws a picker or handles a shortcut.
-
-For a device check, use [demo data](#screenshots-without-your-own-threads)
-and the steps in the relevant [change note](docs/changes). Use one supported
-app and load this build’s actions on a test server to check native menus.
-Repeat with a second app to check that menu contents stay over the thread.
-Leave a picture and a draft with the cursor mid-word in Reply, open the menu
-and cancel. Verify both remain, then type at the cursor. Verify that a
-password request never opens a menu.
+CI runs the last three on every pull request. Tests use a fake T3 server, so they don't need
+T3 running.
 
 ## Run your build beside an installed one
 
