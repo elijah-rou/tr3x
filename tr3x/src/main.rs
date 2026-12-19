@@ -385,6 +385,9 @@ enum Command {
     Tabs { args: Vec<String> },
     /// Set up tr3x: the Rex config that runs it, and a first sync.
     Install {
+        /// Install a development copy alongside tr3x, e.g. --name dev for tr3x-dev.
+        #[arg(long, conflicts_with = "update")]
+        name: Option<String>,
         /// As the updater runs it: over the installed tr3x, leaving the session as it is.
         #[arg(long, hide = true)]
         update: bool,
@@ -684,8 +687,25 @@ fn interactive() -> bool {
 }
 
 async fn run(cli: Cli) -> Result<()> {
+    let requested = match &cli.command {
+        Command::Install { name, .. } => name.as_deref(),
+        _ => None,
+    };
+    if let Some(name) = install::named::select(requested)? {
+        match cli.command {
+            Command::Install { update: false, .. } => return install::named::install(name).await,
+            Command::Uninstall => return install::named::remove(name).await,
+            Command::Doctor => return install::named::doctor().await,
+            Command::Install { update: true, .. } | Command::Update { .. } => {
+                bail!("{}", update::manual(name))
+            }
+            _ => {}
+        }
+    }
     match cli.command {
-        Command::Sync { no_first, log } => sync::run(!no_first, log).await,
+        Command::Sync { no_first, log } => {
+            sync::run(!no_first && state::INSTALLATION.get().is_none(), log).await
+        }
         Command::Chat { thread, passive } => {
             let role = if reply::own_pane() {
                 chat::Role::Conversation
@@ -995,7 +1015,7 @@ async fn run(cli: Cli) -> Result<()> {
             println!("{}", tabs::apply(&args)?);
             Ok(())
         }
-        Command::Install { update } => install::install(update).await,
+        Command::Install { update, .. } => install::install(update).await,
         Command::Update { check, auto, wait } => update::run(check, auto, wait).await,
         Command::Updates { mode } => {
             println!(
