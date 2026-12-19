@@ -12,6 +12,30 @@ use crate::chat::{BOLD, DIM, RESET, fit};
 use crate::icons::{Icon, Painter};
 use crate::pick::Field;
 
+pub(crate) fn split_row(text: &str, limit: usize) -> (&str, &str) {
+    use unicode_segmentation::UnicodeSegmentation;
+    use unicode_width::UnicodeWidthStr;
+    let (mut width, mut space) = (0, 0);
+    for (i, cluster) in text.grapheme_indices(true) {
+        if cluster == "\n" || cluster == "\r\n" {
+            return text.split_at(i);
+        }
+        if cluster == " " {
+            space = i;
+        }
+        width += cluster.width();
+        if width > limit && i > 0 {
+            let end = if space > 0 && !text[..space].trim().is_empty() {
+                space
+            } else {
+                i
+            };
+            return text.split_at(end);
+        }
+    }
+    (text, "")
+}
+
 pub const INVERSE: &str = "\x1b[7m";
 
 #[derive(Clone, Debug)]
@@ -671,6 +695,21 @@ fn mode_items(config: &Value, settings: &Settings) -> Vec<Item> {
         .into_iter()
         .map(|(id, label)| Item::new(id, label))
         .collect()
+}
+
+pub(crate) fn wrapped_lines(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for mut line in t3client::transcript::plain(&text.replace('\t', "    ")).lines() {
+        loop {
+            let (head, tail) = split_row(line, width);
+            lines.push(head.to_string());
+            line = tail.trim_start_matches(' ');
+            if line.is_empty() {
+                break;
+            }
+        }
+    }
+    lines
 }
 
 #[cfg(test)]

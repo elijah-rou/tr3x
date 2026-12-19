@@ -342,11 +342,14 @@ pub(crate) enum Hit {
     Decide(&'static str),
     /// Picks the pending question's option, by index.
     Choose(usize),
+    QuestionPage(usize),
     /// Takes an attached picture off, by index.
     Remove(usize),
     /// Declines the agent's secret request.
     DeclineSecret,
 }
+
+type HitBox = (usize, (usize, usize), Hit);
 
 /// What came back from work started in the background.
 pub(crate) enum Done {
@@ -424,9 +427,10 @@ pub(crate) struct Composer {
     pub(crate) logos: HashMap<String, Icon>,
     painter: Painter,
     /// Each chip's and button's screen row and columns, for clicks.
-    spans: Vec<(usize, (usize, usize), Hit)>,
+    spans: Vec<HitBox>,
     /// The approval or question button Tab moved to, by index.
     focus: Option<usize>,
+    question_page: Option<usize>,
     pub(crate) slash: Slash,
     /// The rows kept for the slash menu while it's open: the most it has needed, so Reply
     /// doesn't change height as the menu narrows.
@@ -473,7 +477,7 @@ pub(crate) struct Composer {
 /// the input's rows, and the cursor's row and column.
 struct Laid {
     rows: Vec<String>,
-    hits: Vec<(usize, (usize, usize), Hit)>,
+    hits: Vec<HitBox>,
     input: (usize, usize),
     cursor: (usize, usize),
     /// The usage beside the chip.
@@ -526,8 +530,11 @@ impl Composer {
     }
 
     fn press(&mut self, hit: Hit) {
-        self.focus = None;
+        if !matches!(hit, Hit::QuestionPage(_)) {
+            self.focus = None;
+        }
         match hit {
+            Hit::QuestionPage(page) => self.question_page = Some(page),
             Hit::Field(field) => self.pick(field),
             Hit::Remove(i) => self.images.remove(i),
             Hit::Decide(decision) => self.respond(decision),
@@ -712,7 +719,7 @@ impl Composer {
     /// The usage beside the chip reads differently now than when Reply last drew, as a reset
     /// comes and goes.
     pub(crate) fn usage_moved(&self) -> bool {
-        self.shown(self.column.1) != self.usage_drawn
+        self.shown(self.visible_column().1) != self.usage_drawn
     }
 
     /// What Reply shows from the machine's config: the chip and the usage beside it, and the
@@ -721,8 +728,9 @@ impl Composer {
         if self.slash.is_open() {
             return None;
         }
-        let chips = self.chips(self.column.1).into_iter().map(|(c, _)| c.label);
-        Some((chips.collect(), self.shown(self.column.1)))
+        let (_, column) = self.visible_column();
+        let chips = self.chips(column).into_iter().map(|(c, _)| c.label);
+        Some((chips.collect(), self.shown(column)))
     }
 
     /// Stops following the machine's config and the prompt suggestion, for a pane that dozes.
@@ -817,10 +825,63 @@ impl Composer {
         });
     }
 
+    fn visible_column(&self) -> (usize, usize) {
+        let (left, available) = self.column;
+        (left, available.min(self.cols.saturating_sub(left + 1)))
+    }
+
+    fn question_rows(
+        &mut self,
+        question: &[String],
+        space: usize,
+        hits: &mut Vec<HitBox>,
+    ) -> Vec<String> {
+        let (left, width) = self.visible_column();
+        let paged = question.len() > space;
+        let size = space - usize::from(paged);
+        let pages = question.len().div_ceil(size);
+        let page = self.question_page.unwrap_or_default().min(pages - 1);
+        self.question_page = paged.then_some(page);
+        let mut rows = Vec::new();
+        for line in question.iter().skip(page * size).take(size) {
+            if rows.is_empty() {
+                rows.push(format!("{YELLOW}{BOLD}◆{RESET} {BOLD}{line}{RESET}"));
+            } else {
+                rows.push(format!("  {BOLD}{line}{RESET}"));
+            }
+        }
+        for (row, _, _) in hits.iter_mut() {
+            *row += rows.len() + usize::from(paged);
+        }
+        if paged {
+            let status = format!("  {}/{pages}  ", page + 1);
+            let gap = if status.len() + 8 <= width {
+                &status
+            } else {
+                "  "
+            };
+            let mut link = |column, target| {
+                if let Some(target) = target {
+                    hits.push((
+                        rows.len(),
+                        (left + column, left + column + 3),
+                        Hit::QuestionPage(target),
+                    ));
+                    BLUE
+                } else {
+                    DIM
+                }
+            };
+            let up = link(1, page.checked_sub(1));
+            let down = link(5 + gap.len(), (page + 1 < pages).then_some(page + 1));
+            rows.push(format!("{up}PgUp{RESET}{gap}{down}PgDn{RESET}"));
+        }
+        rows
+    }
+
     /// Reply's rows, top to bottom: what's pending and its buttons, the pictures, room for the
     /// slash menu, the input on its fill (or between two rules, before the terminal says what
-    /// its background is), a note, and the chip. At most `share` of the pane;
-    /// the input shows the rows around the cursor when there's less room than it has.
+    /// its background is), a note, and the chip.
     fn layout(&mut self) -> Laid {
         // A secret is typed blind: no menu reads it.
         let secret = self.secret();
@@ -840,43 +901,28 @@ impl Composer {
             n => n.max(self.menu_rows),
         };
         // The conversation's column, less the prompt.
-        let (left, column) = self.column;
+        let (left, column) = self.visible_column();
         let width = column.saturating_sub(PROMPT).max(10);
         let mut rows: Vec<String> = Vec::new();
-        let mut hits: Vec<(usize, (usize, usize), Hit)> = Vec::new();
-        if let Some((request, item)) = self.pending() {
-            let ask = if crate::ask::is_question(&request) {
-                self.question(&item).map(|q| {
-                    format!(
-                        "{YELLOW}{BOLD}◆{RESET} {BOLD}{}{RESET}",
-                        fit(&crate::ask::question_text(q), width - 2)
-                    )
-                })
+        let mut hits: Vec<HitBox> = Vec::new();
+        let pending = self.pending();
+        let mut question = Vec::new();
+        let mut approval = false;
+        if let Some((request, item)) = &pending {
+            if crate::ask::is_question(request) {
+                if let Some(q) = self.question(item) {
+                    question = crate::ask::question_lines(q, width - 2);
+                }
             } else {
+                approval = true;
                 let state = self.state.as_ref().expect("a pending request has a thread");
-                let (verb, what) = crate::ask::approval(state, &request, &item);
-                Some(format!(
+                let (verb, what) = crate::ask::approval(state, request, item);
+                rows.push(format!(
                     "{YELLOW}{BOLD}◆{RESET} {BOLD}{verb}{RESET} {}?",
                     fit(&what, width.saturating_sub(8))
-                ))
-            };
-            if let Some(ask) = ask {
-                rows.push(ask);
-                let buttons = self.buttons();
-                if self.focus.is_some_and(|f| f >= buttons.len()) {
-                    self.focus = None;
-                }
-                let labels: Vec<String> = buttons.iter().map(|(l, _)| l.clone()).collect();
-                let primary = !crate::ask::is_question(&request);
-                for (line, spans) in picker::buttons(&labels, self.focus, primary, left, width) {
-                    for (cols, i) in spans {
-                        hits.push((rows.len(), cols, buttons[i].1));
-                    }
-                    rows.push(line);
-                }
+                ));
             }
-        }
-        if let Some(item) = &secret {
+        } else if let Some(item) = &secret {
             let label = crate::ask::clean(item["label"].as_str().unwrap_or("A secret"));
             rows.push(format!(
                 "{YELLOW}{BOLD}◆{RESET} {BOLD}{}{RESET}",
@@ -886,14 +932,21 @@ impl Composer {
             if !reason.is_empty() {
                 rows.push(format!("  {DIM}{}{RESET}", fit(&reason, width - 2)));
             }
-            let buttons = self.buttons();
-            let labels: Vec<String> = buttons.iter().map(|(l, _)| l.clone()).collect();
-            for (line, spans) in picker::buttons(&labels, self.focus, false, left, width) {
-                for (cols, i) in spans {
-                    hits.push((rows.len(), cols, buttons[i].1));
-                }
-                rows.push(line);
+        }
+        let buttons = if pending.is_some() || secret.is_some() {
+            self.buttons()
+        } else {
+            Vec::new()
+        };
+        if self.focus.is_some_and(|f| f >= buttons.len()) {
+            self.focus = None;
+        }
+        let labels: Vec<String> = buttons.iter().map(|(l, _)| l.clone()).collect();
+        for (line, spans) in picker::buttons(&labels, self.focus, approval, left, width) {
+            for (cols, i) in spans {
+                hits.push((rows.len(), cols, buttons[i].1));
             }
+            rows.push(line);
         }
         if !self.images.is_empty() {
             let (line, spans, _) = self.images.row(&mut self.painter, left, width + 2);
@@ -941,7 +994,7 @@ impl Composer {
         let chips = self.chips(column);
         let mut usage = None;
         let status = self.status_rows(column);
-        let chip_row = if let (Some((lines, chip_width)), Some(settings)) =
+        let mut chip_row = if let (Some((lines, chip_width)), Some(settings)) =
             (status, self.settings().filter(|_| !chips.is_empty()))
         {
             usage = Some(lines.join("\n"));
@@ -998,10 +1051,37 @@ impl Composer {
             &self.editor.text
         };
         let (lines, cursor) = wrap(text, self.editor.cursor, width);
-        self.wanted = rows.len() + lines.len().min(INPUT_ROWS) + 2 + below.len();
         let most = ((self.rows as f64 * self.share) as usize).max(3);
+        self.wanted = question.len() + rows.len() + lines.len().min(INPUT_ROWS) + 2 + below.len();
+        let mut edges = 2;
+        if question.is_empty() {
+            self.question_page = None;
+        } else {
+            let available = self.rows.saturating_sub(usize::from(self.share < 1.0));
+            let spare = available.saturating_sub(rows.len() + 1);
+            let minimum = question.len().min(4);
+            if spare < below.len() + edges + minimum {
+                if let Some((_, _, at)) = chip_row.take() {
+                    below.truncate(at);
+                }
+                below.retain(|line| !line.is_empty());
+                if spare < below.len() + edges + minimum {
+                    edges = 0;
+                }
+            }
+            let room = spare.saturating_sub(below.len() + edges);
+            let space = if question.len() <= most {
+                room
+            } else {
+                most.saturating_sub(rows.len() + below.len() + edges + 1)
+                    .max(minimum)
+                    .min(room)
+            };
+            let prompt = self.question_rows(&question, space.max(2), &mut hits);
+            rows.splice(..0, prompt);
+        }
         let room = most
-            .saturating_sub(rows.len() + below.len() + 2)
+            .saturating_sub(rows.len() + below.len() + edges)
             .clamp(1, INPUT_ROWS);
         let start = (cursor.0 + 1)
             .saturating_sub(room)
@@ -1015,7 +1095,9 @@ impl Composer {
         } else {
             format!("\x1b[{left}G{bg}{}{RESET}", " ".repeat(column + 2))
         };
-        rows.push(edge.clone());
+        if edges != 0 {
+            rows.push(edge.clone());
+        }
         let first_input = rows.len();
         let prompt = format!("{BLUE}{BOLD}›{RESET} ");
         for (i, line) in lines.iter().enumerate().skip(start).take(room) {
@@ -1031,7 +1113,9 @@ impl Composer {
             }
         }
         let shown = rows.len() - first_input;
-        rows.push(edge);
+        if edges != 0 {
+            rows.push(edge);
+        }
         let cursor = (first_input + cursor.0 - start, cursor.1);
         if let Some((spans, chips, chip_at)) = chip_row {
             let at = rows.len() + chip_at;
@@ -1064,7 +1148,7 @@ impl Composer {
     /// Whether anything on Reply needs clicks: buttons to answer what's pending, or the menu.
     /// Otherwise clicks stay off, so drags select the conversation and the wheel scrolls it.
     pub(crate) fn wants_clicks(&self) -> bool {
-        self.slash.is_open() || !self.buttons().is_empty()
+        self.slash.is_open() || self.question_page.is_some() || !self.buttons().is_empty()
     }
 
     /// Reply drawn from the pane's row `top` (1-based) to its bottom, leaving the cursor in the
@@ -1074,7 +1158,7 @@ impl Composer {
         let mut text = String::new();
         let laid = self.layout();
         self.usage_drawn = laid.usage.clone();
-        let (left, column) = self.column;
+        let (left, column) = self.visible_column();
         let width = column.saturating_sub(PROMPT).max(10);
         for (i, row) in laid.rows.iter().enumerate() {
             text.push_str(&format!(
@@ -1220,6 +1304,7 @@ impl Composer {
 
     /// Records the answer to question `q`, and sends every answer once each question has one.
     fn answer(&mut self, request: &Value, item: &Value, q: &Value, answer: String) {
+        self.question_page = None;
         let answer = if q["multiSelect"] == true {
             json!([answer])
         } else {
@@ -1749,19 +1834,20 @@ impl Composer {
             }
         }
         self.link = None;
-        // Tab moves through what's pending's buttons, then on to the model picker. On a
-        // button, the arrows move and Enter presses it; anything else goes back to typing.
+        if let Some(page) = &mut self.question_page {
+            match key.code {
+                KeyCode::PageUp => return *page = page.saturating_sub(1),
+                KeyCode::PageDown => return *page = page.saturating_add(1),
+                _ => {}
+            }
+        }
         let buttons = self.buttons();
         match (key.code, self.focus) {
             (KeyCode::Tab, f) if !buttons.is_empty() => {
                 self.focus = match f {
                     None => Some(0),
                     Some(i) if i + 1 < buttons.len() => Some(i + 1),
-                    Some(_) => {
-                        self.focus = None;
-                        self.pick(Field::Model);
-                        return;
-                    }
+                    Some(_) => None,
                 };
                 return;
             }
@@ -2158,6 +2244,7 @@ impl Composer {
             painter: Painter::tagged(),
             spans: Vec::new(),
             focus: None,
+            question_page: None,
             slash,
             menu_rows: 0,
             images: Tray::default(),
@@ -2930,6 +3017,147 @@ mod tests {
         b.settle(1).await;
         assert!(b.reply.fresh);
         assert_eq!(b.reply.editor.string(), "start over");
+    }
+
+    fn click(row: usize, column: usize) -> crossterm::event::MouseEvent {
+        use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+        MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            row: row as u16,
+            column: column as u16,
+            modifiers: KeyModifiers::NONE,
+        }
+    }
+
+    fn question_reply(prompt: &str) -> super::Composer {
+        let mut reply = reply_on_codex();
+        reply.state = t3client::projection::ThreadState::from_snapshot(&json!({
+            "kind": "snapshot", "snapshotSequence": 2,
+            "projection": {
+                "thread": {"id": "t1"},
+                "runs": [{"id": "r", "status": "running", "ordinal": 1}],
+                "runtimeRequests": [{"id": "ask", "kind": "user_input", "status": "pending"}],
+                "turnItems": [{"id": "q", "type": "user_input_request", "requestId": "ask",
+                    "questions": [
+                        {"id": "color", "question": prompt, "options": [{"label":"Red"}, {"label":"Blue"}]},
+                        {"id": "finish", "question": "Which finish?"}
+                    ]}]
+            }
+        }));
+        reply
+    }
+
+    #[tokio::test]
+    async fn tab_cycles_between_question_options_and_the_draft_in_both_directions() {
+        let mut reply = question_reply("Which color?");
+        reply.editor.insert("gren");
+        reply.key(KeyCode::Left.into());
+        for (key, choices) in [
+            (KeyCode::Tab, ["1 Red", "2 Blue"]),
+            (KeyCode::BackTab, ["2 Blue", "1 Red"]),
+        ] {
+            for choice in choices {
+                reply.key(key.into());
+                assert!(reply.draw(1, true).contains(&format!("\x1b[7m{choice}")));
+            }
+            reply.key(key.into());
+            assert!(reply.draw(1, true).ends_with("\x1b[?25h"));
+            assert!(reply.note.is_none());
+        }
+        reply.key(KeyCode::Char('e').into());
+        assert_eq!(reply.editor.string(), "green");
+        reply.key(KeyCode::Enter.into());
+        assert_eq!(reply.answers["color"], "green");
+        assert!(shown(&mut reply).contains("Which finish?"));
+    }
+
+    #[tokio::test]
+    async fn a_question_wraps_above_its_clickable_options_without_cutting_words_or_emoji() {
+        let mut reply = question_reply("Which route?\n\x1b[32mabcdefghij👩‍💻👩‍💻\x1b[0m or hill?");
+        reply.column = (2, 17);
+        let rows = shown(&mut reply);
+        assert!(
+            rows.starts_with("◆ Which route?\n  abcdefghij👩‍💻\n  👩‍💻 or hill?\n1 Red  2 Blue\n"),
+            "{rows}"
+        );
+        reply.draw(2, true);
+        assert!(reply.click(&click(4, 10)));
+        assert_eq!(reply.answers["color"], "Blue");
+    }
+
+    #[tokio::test]
+    async fn a_narrow_pane_shows_every_word_with_clickable_page_controls() {
+        let question = "The map uses red for severe weather alerts and blue for rain. Which color should mark the bike lanes?";
+        let mut reply = question_reply(question);
+        reply.cols = 16;
+        reply.rows = 8;
+        reply.column = crate::width::ChatWidth::Full.column(reply.cols);
+        reply.editor.insert("green");
+        reply.key(KeyCode::Tab.into());
+        let left = reply.column.0;
+        let fill_start = format!("\x1b[{left}G");
+        let mut words = Vec::new();
+        for _ in 0..question.len() {
+            let view = reply.layout();
+            assert!(view.rows.len() < reply.rows);
+            for row in &view.rows {
+                let start = if row.starts_with(&fill_start) {
+                    left - 1
+                } else {
+                    left
+                };
+                let line = crate::render::strip_ansi(row);
+                let end = start + unicode_width::UnicodeWidthStr::width(line.as_str());
+                assert!(end <= reply.cols, "row reaches column {end}: {row:?}");
+            }
+            let text = crate::render::strip_ansi(&view.rows.join("\n"));
+            let (prompt, options) = text.split_once("PgUp").unwrap();
+            words.extend(prompt.split_whitespace().skip(1).map(str::to_string));
+            assert!(options.contains("2 Blue") && options.contains("› green"));
+            if words.last().is_some_and(|word| word == "lanes?") {
+                break;
+            }
+            let row = prompt.lines().count();
+            let right = reply.column.0 + text.lines().nth(row).unwrap().find("PgDn").unwrap();
+            assert!(reply.draw(1, true).contains("\x1b[7m1 Red"));
+            assert!(reply.click(&click(row, right)));
+        }
+        assert_eq!(words.join(" "), question);
+        assert!(reply.answers.is_empty());
+    }
+
+    #[tokio::test]
+    async fn paging_a_long_question_keeps_the_choices_draft_and_focus() {
+        let mut reply = question_reply(&format!(
+            "First line\n{}Last line?",
+            "Another line\n".repeat(11)
+        ));
+        (reply.cols, reply.rows, reply.column) = (38, 20, (2, 34));
+        reply.editor.insert("draft");
+        reply.key(KeyCode::Tab.into());
+        let first = shown(&mut reply);
+        assert!(
+            first.contains("First line") && first.contains("PgDn"),
+            "{first}"
+        );
+        for _ in 0..12 {
+            reply.key(KeyCode::PageDown.into());
+            let view = reply.draw(1, true);
+            assert!(view.contains("draft") && view.contains("\x1b[7m1 Red"));
+            assert!(reply.height() <= 10);
+            if view.contains("Last line?") {
+                break;
+            }
+        }
+        assert!(shown(&mut reply).contains("Last line?"));
+        for _ in 0..12 {
+            reply.key(KeyCode::PageUp.into());
+        }
+        assert_eq!(shown(&mut reply), first);
+        reply.key(KeyCode::PageDown.into());
+        reply.key(KeyCode::Enter.into());
+        assert_eq!(reply.answers["color"], "Red");
+        assert!(shown(&mut reply).starts_with("◆ Which finish?\n"));
     }
 
     /// Reply for a thread whose agent asks for a secret.
