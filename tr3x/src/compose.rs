@@ -1322,7 +1322,7 @@ impl Composer {
         if let Some(command) = trimmed.strip_prefix('/')
             // The `/` commands are actions.rs's. Anything else starting with `/`, such as a
             // path, is a message.
-            && crate::actions::is_slash(command.split_whitespace().next().unwrap_or(""))
+            && crate::actions::handles(command)
             && !self.slash.is_theirs(trimmed)
         {
             let command = command.to_string();
@@ -1397,6 +1397,15 @@ impl Composer {
         });
     }
 
+    fn panel(&mut self, view: crate::panel::View) {
+        let thread = self.thread_key();
+        self.spawn(async move {
+            let block = std::env::var("REX_BLOCK").context("Open this thread in Rex first")?;
+            view.open(&block, &thread).await?;
+            Ok(String::new())
+        });
+    }
+
     fn command(&mut self, line: &str) {
         let (name, arg) = line
             .split_once(' ')
@@ -1429,6 +1438,8 @@ impl Composer {
                     self.send(IfBusy::Queue);
                 }
             }
+            "visual" => self.panel("agents".parse().expect("registered dashboard alias")),
+            name if let Some(view) = crate::panel::View::find(name) => self.panel(view),
             "settle" => self.spawn(lifecycle(Lifecycle::Settle, "Settled")),
             "unsettle" => self.spawn(lifecycle(Lifecycle::Unsettle, "Back in the inbox")),
             "wake" => self.spawn(lifecycle(Lifecycle::Wake, "Awake")),
@@ -1721,6 +1732,16 @@ impl Composer {
             });
             return;
         }
+        if let Some(name) = shortcut(key) {
+            if self.secret().is_some() {
+                return;
+            }
+            if let Some(view) = crate::panel::View::find(name) {
+                self.escape = Escape::default();
+                self.panel(view);
+                return;
+            }
+        }
         let again = self.escape.again(&key);
         // Tab takes the suggestion into the input, Esc puts it away.
         if self.focus.is_none() && key.modifiers.is_empty() {
@@ -1836,6 +1857,23 @@ impl Composer {
                 edit(&mut self.editor, key);
             }
         }
+    }
+}
+
+fn shortcut(key: KeyEvent) -> Option<&'static str> {
+    let KeyCode::Char(c) = key.code else {
+        return None;
+    };
+    const CTRL: KeyModifiers = KeyModifiers::CONTROL;
+    const CTRL_SHIFT: KeyModifiers = CTRL.union(KeyModifiers::SHIFT);
+    match (key.modifiers, c.to_ascii_lowercase()) {
+        (CTRL_SHIFT, 'p') | (CTRL, 'g') => Some("commands"),
+        (CTRL_SHIFT, 'c') => Some("copy"),
+        (CTRL_SHIFT, 'i') => Some("inspect"),
+        (CTRL, 'd') => Some("controls"),
+        (CTRL, ',') => Some("settings"),
+        (CTRL, '.') => Some("agents"),
+        _ => None,
     }
 }
 
@@ -2308,7 +2346,7 @@ fn thread_instance(thread: &Value) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Done, Editor, Escape, edit, follow, wrap};
+    use super::{Done, Editor, Escape, edit, follow, shortcut, wrap};
     use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     use serde_json::{Value, json};
     use t3client::env::{IfBusy, WatchEvent};
@@ -2482,6 +2520,92 @@ mod tests {
 
     fn names(images: &[crate::paste::Image]) -> Vec<&str> {
         images.iter().map(|i| i.name.as_str()).collect()
+    }
+
+    #[test]
+    fn shortcuts_require_the_exact_modifiers() {
+        let ctrl = KeyModifiers::CONTROL;
+        let shift = KeyModifiers::SHIFT;
+        let key = |c, mods| shortcut(KeyEvent::new(KeyCode::Char(c), mods));
+        for (c, mods, name) in [
+            ('P', ctrl | shift, "commands"),
+            ('c', ctrl | shift, "copy"),
+            ('I', ctrl | shift, "inspect"),
+            (',', ctrl, "settings"),
+            ('.', ctrl, "agents"),
+            ('d', ctrl, "controls"),
+            ('g', ctrl, "commands"),
+        ] {
+            assert_eq!(key(c, mods), Some(name));
+        }
+        assert!(key('p', KeyModifiers::SUPER | shift).is_none());
+        assert!(key('p', ctrl | shift | KeyModifiers::ALT).is_none());
+        for c in ['p', 'c', 'i'] {
+            assert!(key(c, ctrl).is_none());
+        }
+        for c in ['p', 'c', 'i', 'g', 'd', ',', '.'] {
+            assert!(key(c, KeyModifiers::NONE).is_none());
+        }
+    }
+
+    #[tokio::test]
+    async fn shortcuts_preserve_a_multiline_draft_and_its_pictures() {
+        let mut b = Bench::new();
+        let text = "first\nsecond";
+        b.draft(text, &["draft.png"]).await;
+        b.reply.editor.cursor = 8;
+        let ctrl = KeyModifiers::CONTROL;
+        let shifted = ctrl | KeyModifiers::SHIFT;
+        for (c, mods) in [
+            ('p', shifted),
+            ('c', shifted),
+            ('i', shifted),
+            (',', ctrl),
+            ('.', ctrl),
+            ('d', ctrl),
+            ('g', ctrl),
+        ] {
+            let event = KeyEvent::new(KeyCode::Char(c), mods);
+            if shortcut(event).and_then(crate::panel::View::find).is_none() {
+                continue;
+            }
+            b.reply.key(event);
+            assert_eq!(b.reply.editor.string(), text);
+            assert_eq!(b.reply.editor.cursor, 8);
+            assert_eq!(names(&b.reply.images.images()), ["draft.png"]);
+        }
+        b.reply.key(KeyEvent::new(KeyCode::Char('c'), ctrl));
+        assert!(b.reply.editor.text.is_empty() && b.reply.images.is_empty());
+    }
+
+    #[tokio::test]
+    async fn ctrl_d_only_replaces_forward_delete_when_controls_are_installed() {
+        let mut b = Bench::new();
+        b.draft("abcd", &[]).await;
+        b.reply.editor.cursor = 1;
+        b.reply
+            .key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
+        let expected = if crate::panel::View::find("controls").is_some() {
+            "abcd"
+        } else {
+            "acd"
+        };
+        assert_eq!(b.reply.editor.string(), expected);
+    }
+
+    #[tokio::test]
+    async fn delete_edits_reply_and_ctrl_d_still_edits_other_inputs() {
+        let mut b = Bench::new();
+        b.draft("abcd", &[]).await;
+        b.reply.editor.cursor = 1;
+        b.reply
+            .key(KeyEvent::new(KeyCode::Delete, KeyModifiers::NONE));
+        assert_eq!(b.reply.editor.string(), "acd");
+        assert!(edit(
+            &mut b.reply.editor,
+            KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL)
+        ));
+        assert_eq!(b.reply.editor.string(), "ad");
     }
 
     #[tokio::test]
@@ -2966,6 +3090,25 @@ mod tests {
             crate::ask::line(b.reply.state.as_ref().unwrap()).as_deref(),
             Some("GitHub token")
         );
+    }
+
+    #[tokio::test]
+    async fn panel_keys_leave_a_secret_private_and_intact() {
+        let mut b = asked_for_a_secret("pending");
+        let background = b.reply.tx.strong_count();
+        b.reply.editor.insert("hidden");
+        b.reply.editor.cursor = 3;
+        let ctrl = KeyModifiers::CONTROL;
+        for c in ['c', 'p', 'i'] {
+            b.reply
+                .key(KeyEvent::new(KeyCode::Char(c), ctrl | KeyModifiers::SHIFT));
+        }
+        for c in ['d', 'g', '.', ','] {
+            b.reply.key(KeyEvent::new(KeyCode::Char(c), ctrl));
+        }
+        assert_eq!(b.reply.tx.strong_count(), background);
+        assert_eq!(b.reply.editor.string(), "hidden");
+        assert_eq!(b.reply.editor.cursor, 3);
     }
 
     /// Enter gives the secret, never a message: the input empties with its undo, and nothing
