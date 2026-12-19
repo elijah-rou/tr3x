@@ -10,11 +10,3 @@ an optional `t3` prefix. With several apps attached the panel stays over the
 thread. Anyone viewing the session can see it.
 
 ![T3 Commands in Rex on macOS](../assets/commands.png)
-
-## Check in Rex
-
-Try both shortcuts while typing and again while slash completions are open.
-Check the list contains only T3 actions. Search for `rename` and `t3 rename`
-in the terminal panel. When Settings and Inspect are installed, check
-`t3 settings` and `t3 inspect` open the corresponding menus. Cancel each and
-check that the same draft and cursor are still in Reply.
