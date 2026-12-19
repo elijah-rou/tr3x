@@ -10,6 +10,11 @@ sidebar order, for every machine Rex is paired with. T3 runs the agents and hold
 thread's state. tr3x only follows it and sends T3 what the user does, so a fix is almost never
 "edit tr3x's state"; it's "make T3 or Rex right, and let sync catch up".
 
+Use the focused session’s Reply for shortcuts. Open a picker while drafting
+and dismiss it to resume editing. With two installations on one host, global
+shortcuts still target the regular session. See the installed build’s
+[shortcut list](../../docs/usage.md#keys-and-commands).
+
 ## Start with doctor
 
 ```sh
@@ -30,6 +35,8 @@ curl -fsSL https://raw.githubusercontent.com/macnason/tr3x/master/install.sh | s
 
 `install.sh` asks about other machines on the terminal. Without one, as in an agent's shell, it
 lists them with the command for each instead, and `tr3x pair` does that part later.
+
+In Reply, Ctrl+Shift+P or Ctrl+G searches the available T3 commands.
 
 ## Commands
 
