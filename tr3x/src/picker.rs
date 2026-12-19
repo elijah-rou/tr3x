@@ -7,12 +7,55 @@ use std::collections::HashMap;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 use t3client::models;
+use unicode_width::UnicodeWidthStr;
 
 use crate::chat::{BOLD, DIM, RESET, fit};
 use crate::icons::{Icon, Painter};
 use crate::pick::Field;
 
+pub(crate) fn split_row(text: &str, limit: usize) -> (&str, &str) {
+    use unicode_segmentation::UnicodeSegmentation;
+    use unicode_width::UnicodeWidthStr;
+    let (mut width, mut space) = (0, 0);
+    for (i, cluster) in text.grapheme_indices(true) {
+        if cluster == "\n" || cluster == "\r\n" {
+            return text.split_at(i);
+        }
+        if cluster == " " {
+            space = i;
+        }
+        width += cluster.width();
+        if width > limit && i > 0 {
+            let end = if space > 0 && !text[..space].trim().is_empty() {
+                space
+            } else {
+                i
+            };
+            return text.split_at(end);
+        }
+    }
+    (text, "")
+}
+
 pub const INVERSE: &str = "\x1b[7m";
+
+#[derive(Clone, Debug, Default)]
+pub enum Trailing {
+    #[default]
+    Empty,
+    Shortcut(&'static str),
+    Value(String),
+}
+
+impl Trailing {
+    pub fn text(&self) -> &str {
+        match self {
+            Self::Empty => "",
+            Self::Shortcut(keys) => keys,
+            Self::Value(value) => value,
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Item {
@@ -21,6 +64,8 @@ pub struct Item {
     /// A dim note after the label, such as a branch's remote.
     pub detail: String,
     pub icon: Option<Icon>,
+    pub rex_icon: Option<&'static str>,
+    pub trailing: Trailing,
     /// Items with a section print under its heading, in the order they come.
     pub section: Option<String>,
 }
@@ -32,6 +77,8 @@ impl Item {
             label: label.into(),
             detail: String::new(),
             icon: None,
+            rex_icon: None,
+            trailing: Trailing::Empty,
             section: None,
         }
     }
@@ -55,8 +102,10 @@ pub struct Menu {
     pub fuzzy: bool,
     /// Details sit at the right edge, in a column of their own.
     pub details_right: bool,
+    pub detail_column: usize,
     /// The filter is drawn elsewhere, such as in an input above the menu.
     pub hide_filter: bool,
+    pub search_prefix: &'static str,
     /// Screen rows of the items drawn last, for clicks: (row, index into items).
     rows: Vec<(u16, usize)>,
 }
@@ -86,14 +135,22 @@ impl Menu {
             .split_whitespace()
             .map(str::to_string)
             .collect();
+        if words.is_empty() {
+            return (0..self.items.len()).collect();
+        }
         (0..self.items.len())
             .filter(|&i| {
                 let item = &self.items[i];
                 let hay = format!(
-                    "{} {} {}",
+                    "{} {} {} {} {}",
+                    self.search_prefix,
                     item.label,
                     item.detail,
-                    item.section.as_deref().unwrap_or("")
+                    item.section.as_deref().unwrap_or(""),
+                    match &item.trailing {
+                        Trailing::Value(value) => value,
+                        _ => "",
+                    }
                 )
                 .to_lowercase();
                 words
@@ -137,6 +194,10 @@ impl Menu {
             _ => {}
         }
         MenuKey::Moved
+    }
+
+    pub fn set_clicks(&mut self, rows: Vec<(u16, usize)>) {
+        self.rows = rows;
     }
 
     /// The item drawn on screen row `row`, from the last draw.
@@ -210,18 +271,33 @@ impl Menu {
                 .map(|icon| painter.draw(icon) + " ");
             let used = 2 + if icon.is_some() { 3 } else { 0 };
             let room = width.saturating_sub(used + 1);
-            let label = fit(&item.label, room);
-            let detail_room =
-                room.saturating_sub(unicode_width::UnicodeWidthStr::width(label.as_str()) + 2);
-            let detail = if item.detail.is_empty() || detail_room < 4 {
+            let reserve = match &item.trailing {
+                Trailing::Value(value) if room >= 12 => (value.width() + 2).min(room / 2),
+                _ => 0,
+            };
+            let label = fit(&item.label, room - reserve);
+            let detail_room = room.saturating_sub(label.width() + 2);
+            let (detail, right) = match &item.trailing {
+                Trailing::Shortcut(keys) if keys.len() <= detail_room => (*keys, true),
+                Trailing::Value(value) => (value.as_str(), true),
+                _ => (item.detail.as_str(), self.details_right),
+            };
+            let detail = if detail.is_empty() || detail_room < 4 {
                 String::new()
-            } else if self.details_right {
-                let detail = fit(&item.detail, detail_room);
-                let gap = detail_room + 1
-                    - unicode_width::UnicodeWidthStr::width(detail.as_str()).min(detail_room);
+            } else if right {
+                let detail = fit(detail, detail_room);
+                let gap = detail_room + 1 - detail.width().min(detail_room);
                 format!("{}{DIM}{detail}{RESET}", " ".repeat(gap))
             } else {
-                format!("  {DIM}{}{RESET}", fit(&item.detail, detail_room))
+                let pad = self
+                    .detail_column
+                    .min(room / 2)
+                    .saturating_sub(label.width());
+                format!(
+                    "  {}{DIM}{}{RESET}",
+                    " ".repeat(pad),
+                    fit(detail, detail_room.saturating_sub(pad))
+                )
             };
             let label = if on {
                 format!("{INVERSE}{BOLD} {label} {RESET}")
@@ -673,6 +749,21 @@ fn mode_items(config: &Value, settings: &Settings) -> Vec<Item> {
         .collect()
 }
 
+pub(crate) fn wrapped_lines(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for mut line in t3client::transcript::plain(&text.replace('\t', "    ")).lines() {
+        loop {
+            let (head, tail) = split_row(line, width);
+            lines.push(head.to_string());
+            line = tail.trim_start_matches(' ');
+            if line.is_empty() {
+                break;
+            }
+        }
+    }
+    lines
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -697,6 +788,37 @@ mod tests {
             kind: crossterm::event::KeyEventKind::Press,
             state: KeyEventState::NONE,
         }
+    }
+
+    #[test]
+    fn a_shortcut_never_loses_its_last_key() {
+        let mut row = Item::new("copy", "Copy…");
+        row.trailing = Trailing::Shortcut("Ctrl+Shift+C");
+        let mut menu = Menu::new(vec![row], None);
+        let mut painter = Painter::default();
+        let mut render = |width| menu.lines(&mut painter, 0, width, 1).join("");
+        let narrow = render(21);
+        assert!(narrow.contains("Copy…") && !narrow.contains("Ctrl"));
+        assert!(render(35).contains("Ctrl+Shift+C"));
+    }
+
+    #[test]
+    fn long_values_share_the_available_space_with_the_action() {
+        let mut model = Item::new("model", "Change model…");
+        model.trailing = Trailing::Value("A long model name for tests".into());
+        let mut choice = Item::new("choice", "A long model name for tests");
+        choice.trailing = Trailing::Value("Current".into());
+        let mut menu = Menu::new(vec![model, choice], None);
+        let lines = menu.lines(&mut Painter::default(), 0, 34, 2);
+        let model = crate::render::strip_ansi(&lines[0]);
+        let choice = crate::render::strip_ansi(&lines[1]);
+        assert!(
+            model.contains("Change model…")
+                && model.contains("A long model")
+                && model.ends_with('…')
+        );
+        assert!(choice.contains("A long model") && choice.ends_with("Current"));
+        assert!(model.width() <= 34 && choice.width() <= 34);
     }
 
     #[test]

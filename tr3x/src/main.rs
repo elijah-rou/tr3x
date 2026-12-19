@@ -6,6 +6,7 @@ mod ask;
 mod browse;
 mod chat;
 mod compose;
+mod copy;
 mod draft;
 mod fade;
 mod find;
@@ -19,6 +20,7 @@ mod link;
 mod machines;
 mod media;
 mod new;
+pub mod panel;
 mod panes;
 mod paste;
 mod perf;
@@ -137,6 +139,14 @@ enum Command {
     /// Choose the model, effort and access for the thread's next message, in a floating layer.
     #[command(hide = true)]
     Model(Target),
+    #[command(hide = true)]
+    Panel {
+        view: panel::View,
+        #[command(flatten)]
+        selection: panel::Selection,
+        #[command(flatten)]
+        target: Target,
+    },
     /// Find Thread: every thread on every machine, to bring one back. The palette's Find
     /// Thread… runs it in a floating layer.
     #[command(hide = true)]
@@ -759,6 +769,18 @@ async fn run(cli: Cli) -> Result<()> {
                 .or(State::load().session())
                 .context("tr3x hasn't synced yet")?;
             pick::float(&session, &thread, pick::Field::Model).await
+        }
+        Command::Panel {
+            view,
+            target,
+            selection,
+        } => {
+            let result = panel::run(view, target, &selection).await;
+            if interactive() && !selection.items {
+                shown(result).await
+            } else {
+                result
+            }
         }
         Command::Blocks { thread } => chat::dump(thread).await,
         Command::Settle(t) => lifecycle(&t, Lifecycle::Settle).await,

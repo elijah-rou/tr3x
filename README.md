@@ -62,6 +62,7 @@ automatic updates. From a clone, `sh install.sh` builds with cargo instead.
 | --- | --- |
 | See your threads | Open Rex. The **T3 Code** session has a tab per open thread. |
 | Start a thread | ⌘T in the session, or ⌃⌘N anywhere. The chips pick project, model and worktree. ⌃⌘O picks a project and worktree first. |
+| Copy code or a message | Press Ctrl+Shift+C or enter `/copy`, then choose the text or **Expand preview…**. |
 | Reply | Type under the conversation, Enter. `/` lists commands and the agent's skills, `$` its skills, `@` files. |
 | Answer an approval | Click **Approve**, **Always** or **Decline**, or type `a`, `s` or `d`. |
 | Open a link or preview | ⌃⌘B picks from the thread's links and previews, newest first. `/browse localhost:3000` opens an address. |
