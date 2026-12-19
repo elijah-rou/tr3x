@@ -315,7 +315,17 @@ fn unescape(path: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-async fn lock(path: &Path, wait: Duration) -> Result<std::fs::File> {
+struct LeafLock {
+    file: std::fs::File,
+}
+
+impl Drop for LeafLock {
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
+}
+
+async fn lock(path: &Path, wait: Duration) -> Result<LeafLock> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -327,7 +337,7 @@ async fn lock(path: &Path, wait: Duration) -> Result<std::fs::File> {
     let until = tokio::time::Instant::now() + wait;
     loop {
         match file.try_lock() {
-            Ok(()) => return Ok(file),
+            Ok(()) => return Ok(LeafLock { file }),
             Err(std::fs::TryLockError::Error(err)) => return Err(err.into()),
             Err(std::fs::TryLockError::WouldBlock) => {
                 if tokio::time::Instant::now() >= until {
@@ -660,8 +670,10 @@ mod tests {
         let path = dir.path().join("x.lock");
         let held = lock(&path, Duration::ZERO).await.unwrap();
         assert!(lock(&path, Duration::from_millis(100)).await.is_err());
+        let inherited = held.file.try_clone().unwrap();
         drop(held);
-        assert!(lock(&path, Duration::ZERO).await.is_ok());
+        let _next = lock(&path, Duration::ZERO).await.unwrap();
+        drop(inherited);
     }
 
     #[test]
