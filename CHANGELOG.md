@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-See the [Rex changes and device checks](docs/changes) for this build.
+See the [Rex changes](docs/changes) for this build.
 
 ## 0.3.0
 
