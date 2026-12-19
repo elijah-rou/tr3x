@@ -60,6 +60,15 @@ fn path(thread: &str) -> PathBuf {
         .join(format!("{name}.json"))
 }
 
+pub fn for_reply(key: &str, config: &Value, live: &Settings) -> Settings {
+    let mut settings = live.clone();
+    if let Some(draft) = load(key) {
+        draft.over(config, &mut settings);
+        settings.mode.clone_from(&live.mode);
+    }
+    settings
+}
+
 pub fn load(thread: &str) -> Option<Draft> {
     serde_json::from_slice(&std::fs::read(path(thread)).ok()?).ok()
 }

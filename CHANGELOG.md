@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+See the [Rex changes](docs/changes) for this build.
+
 ## 0.3.0
 
 - **Leaf beside the thread, alongside terminal-browser.** With [Leaf](https://github.com/DeepanshuMishraa/leaf) installed, **Open…** (⌃⌘B) lists what the conversation touched last first and opens more than pages: the thread's changes as a side-by-side diff, its pull request, a simulator, and the Markdown, PDFs, Office files and pictures the thread mentions. One pane shows at a time; the last four Leaf panes keep running out of sight, listed first under **Open…**, so going back to a document, diff or simulator is instant and finds it as you left it.
