@@ -19,6 +19,7 @@ mod link;
 mod machines;
 mod media;
 mod new;
+pub mod panel;
 mod panes;
 mod paste;
 mod perf;
@@ -33,6 +34,7 @@ mod render;
 mod reply;
 mod rex;
 mod scheme;
+mod settings;
 mod slash;
 mod state;
 mod status;
@@ -137,6 +139,14 @@ enum Command {
     /// Choose the model, effort and access for the thread's next message, in a floating layer.
     #[command(hide = true)]
     Model(Target),
+    #[command(hide = true)]
+    Panel {
+        view: panel::View,
+        #[command(flatten)]
+        selection: panel::Selection,
+        #[command(flatten)]
+        target: Target,
+    },
     /// Find Thread: every thread on every machine, to bring one back. The palette's Find
     /// Thread… runs it in a floating layer.
     #[command(hide = true)]
@@ -370,6 +380,11 @@ enum Command {
     },
     /// List the machines Rex follows.
     Envs,
+    #[command(about = "Manage the separate local T3 settings connection")]
+    SettingsAccess {
+        #[arg(value_enum, default_value = "status")]
+        action: settings::Access,
+    },
     /// Rename or forget a machine.
     Env {
         #[command(subcommand)]
@@ -760,6 +775,18 @@ async fn run(cli: Cli) -> Result<()> {
                 .context("tr3x hasn't synced yet")?;
             pick::float(&session, &thread, pick::Field::Model).await
         }
+        Command::Panel {
+            view,
+            target,
+            selection,
+        } => {
+            let result = panel::run(view, target, &selection).await;
+            if interactive() && !selection.items {
+                shown(result).await
+            } else {
+                result
+            }
+        }
         Command::Blocks { thread } => chat::dump(thread).await,
         Command::Settle(t) => lifecycle(&t, Lifecycle::Settle).await,
         Command::Unsettle(t) => lifecycle(&t, Lifecycle::Unsettle).await,
@@ -979,6 +1006,7 @@ async fn run(cli: Cli) -> Result<()> {
             result
         }
         Command::Envs => machines::list().await,
+        Command::SettingsAccess { action } => settings::manage(action).await,
         Command::Env { action } => match action {
             EnvAction::Rename { machine, name } => machines::rename(&machine, &name).await,
             EnvAction::Forget { machine } => machines::forget(&machine).await,

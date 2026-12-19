@@ -6,7 +6,10 @@
 //! The setting comes from `~/.config/tr3x/settings.json` (`"chatWidth"`), which `/width` and
 //! `tr3x width` write, and otherwise from T3's own client settings.
 
-use std::path::PathBuf;
+use std::fs;
+use std::io::Write;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, Result};
@@ -49,7 +52,7 @@ impl ChatWidth {
         }
     }
 
-    fn to_json(self) -> Value {
+    pub(crate) fn to_json(self) -> Value {
         match self {
             ChatWidth::Columns(n) => Value::from(n),
             other => Value::from(other.name()),
@@ -144,19 +147,45 @@ pub fn set(width: Option<ChatWidth>) -> Result<()> {
 
 /// Sets one of tr3x's own settings, or with `None` takes it out.
 pub fn set_setting(key: &str, value: Option<Value>) -> Result<()> {
-    let path = ours();
-    let mut map = read(&path).unwrap_or_default();
+    write_setting(&ours(), key, value)?;
+    // Sync and every pane read the settings again now, rather than finding out on a timer.
+    crate::panes::notify("settings", None);
+    Ok(())
+}
+
+fn write_setting(path: &Path, key: &str, value: Option<Value>) -> Result<()> {
+    let dir = path.parent().context("Missing settings directory")?;
+    fs::create_dir_all(dir)?;
+    anyhow::ensure!(
+        dir.symlink_metadata()?.is_dir(),
+        "Expected a settings directory at {}",
+        dir.display()
+    );
+    let lock = fs::File::open(dir)?;
+    lock.lock()?;
+    let mut map: Map<String, Value> = match path.symlink_metadata() {
+        Ok(m) => {
+            anyhow::ensure!(
+                m.is_file() && m.nlink() == 1,
+                "Refusing to replace {}",
+                path.display()
+            );
+            serde_json::from_slice(&fs::read(path)?)
+                .with_context(|| format!("Invalid settings in {}", path.display()))?
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Map::new(),
+        Err(e) => return Err(e.into()),
+    };
     match value {
         Some(v) => map.insert(key.into(), v),
         None => map.remove(key),
     };
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let text = serde_json::to_string_pretty(&Value::Object(map))? + "\n";
-    std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
-    // Sync and every pane read the settings again now, rather than finding out on a timer.
-    crate::panes::notify("settings", None);
+    let mut file = tempfile::NamedTempFile::new_in(dir)?;
+    serde_json::to_writer_pretty(&mut file, &map)?;
+    file.write_all(b"\n")?;
+    file.as_file().sync_all()?;
+    file.persist(path)
+        .with_context(|| format!("writing {}", path.display()))?;
     Ok(())
 }
 
@@ -274,6 +303,39 @@ mod tests {
     #[test]
     fn full_is_the_whole_pane() {
         assert_eq!(ChatWidth::Full.column(240), (PAD, 236));
+    }
+
+    #[test]
+    fn invalid_or_linked_settings_stay_intact() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let other = dir.path().join("keep.json");
+        fs::write(&path, b"{").unwrap();
+        assert!(write_setting(&path, "details", Some(true.into())).is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"{");
+        fs::rename(&path, &other).unwrap();
+        fs::write(&other, b"{}").unwrap();
+        std::os::unix::fs::symlink(&other, &path).unwrap();
+        assert!(write_setting(&path, "details", Some(true.into())).is_err());
+        assert!(path.is_symlink());
+        assert_eq!(fs::read(&other).unwrap(), b"{}");
+    }
+
+    #[test]
+    fn concurrent_pickers_preserve_other_fields() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::thread::scope(|scope| {
+            for key in ["details", "other", "future"] {
+                let file = &path;
+                scope.spawn(move || write_setting(file, key, Some(true.into())).unwrap());
+            }
+        });
+        write_setting(&path, "details", None).unwrap();
+        assert_eq!(
+            Value::Object(read(&path).unwrap()),
+            serde_json::json!({"other":true,"future":true})
+        );
     }
 
     #[test]
