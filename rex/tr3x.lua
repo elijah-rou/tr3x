@@ -189,6 +189,7 @@ end
 
 ASK.t3_commands = function(ctx) return pick_panel(ctx, "commands") end
 ASK.t3_copy = function(ctx) return pick_panel(ctx, "copy") end
+ASK.t3_inspect = function(ctx) return pick_panel(ctx, "inspect") end
 
 -- An action on the focused thread. `opts.client` passes the client that ran it, for an action
 -- that goes to a tab it makes.
