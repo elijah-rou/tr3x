@@ -64,7 +64,33 @@ pub struct State {
     pub parents: BTreeMap<String, String>,
 }
 
+pub static INSTALLATION: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+pub fn action_prefix() -> String {
+    INSTALLATION
+        .get()
+        .map_or_else(|| "t3_".into(), |name| format!("t3_{name}_"))
+}
+
+pub fn title(name: &str) -> String {
+    name[..1].to_ascii_uppercase() + &name[1..]
+}
+
 pub fn dir() -> PathBuf {
+    let dir = connections();
+    match INSTALLATION.get() {
+        Some(name) => dir.with_added_extension(name),
+        None => dir,
+    }
+}
+
+pub fn binary_name() -> String {
+    INSTALLATION
+        .get()
+        .map_or_else(|| "tr3x".into(), |name| format!("tr3x-{name}"))
+}
+
+pub fn connections() -> PathBuf {
     if let Some(dir) = std::env::var_os("TR3X_STATE_DIR") {
         return PathBuf::from(dir);
     }

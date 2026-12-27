@@ -38,6 +38,44 @@ then shows in the sidebar and in **Filter Hosts**.
 `rex hosts add` only saves an address; it doesn't attach the app. To check, run
 `rex -S <address> client ls` and look for the app.
 
+## Named installs
+
+Use a named install to compare a development build with the regular release
+on the same Rex host. Start with a working TR3X connection. From the checkout
+you want to try, run these commands.
+
+```sh
+cargo build --release --locked -p tr3x
+target/release/tr3x install --name dev
+~/.local/bin/tr3x-dev doctor
+```
+
+Choose a name of 1–24 lowercase ASCII letters and digits, starting with a
+letter. Use the same name to replace that build, or a different one to
+compare another checkout. Named installs update manually. Running
+`tr3x install` without a name still installs the regular release.
+
+Rex loads `tr3x_dev.lua` and shows **T3 Code · Dev** alongside **T3 Code**
+on connected devices. Open the session you want and use its Reply box.
+Its Rex actions use the prefix `t3_dev_` and appear under **Dev ·** in
+clients that list server actions. The regular install keeps its shortcuts.
+
+**Both sessions use the same live T3 connections and threads.** Sending,
+renaming, settling and changing shared settings affect every client. Opening
+a tab in a named install leaves its read status alone. Closing the tab hides
+it there. Use `/settle` to settle the thread explicitly.
+
+The `dev` install uses `~/.config/tr3x-dev/settings.json` for local preferences
+and `~/.local/state/tr3x.dev` for drafts, the session map, sync lock and log.
+With `TR3X_STATE_DIR`, the pairing registry stays there and each install
+appends its own suffix, such as `.dev`, for local state. Keep the same
+environment when managing the install.
+
+If you granted this install separate access to shared settings, revoke that
+access before removing it. Run `~/.local/bin/tr3x-dev uninstall` to remove
+its Rex sessions, module and executable. Its preferences and drafts remain,
+along with your T3 pairings and other installs.
+
 ## Other machines that run T3
 
 `tr3x pair` on the host finds them on your tailnet and pairs each (over SSH, or with one command
