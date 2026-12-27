@@ -251,7 +251,7 @@ fn set_option(options: &mut Vec<Value>, id: &str, value: Value) {
 }
 
 /// Whether T3 sends this select value through the message text instead of as an option.
-fn prompt_injected(descriptor: &Value, value: &str) -> bool {
+pub fn prompt_injected(descriptor: &Value, value: &str) -> bool {
     descriptor["promptInjectedValues"]
         .as_array()
         .is_some_and(|values| values.iter().any(|v| v.as_str() == Some(value)))

@@ -109,6 +109,7 @@ pub enum View {
     #[value(alias = "controls")]
     Commands,
     Inspect,
+    Settings,
     Copy,
 }
 
@@ -117,6 +118,7 @@ impl View {
         let (title, name) = match self {
             Self::Commands => ("T3 Commands", "commands"),
             Self::Inspect => ("Inspect Turns", "inspect"),
+            Self::Settings => ("Settings", "settings"),
             Self::Copy => ("Copy from Thread", "copy"),
         };
         let rex = crate::rex::Rex::find();
@@ -154,6 +156,10 @@ pub async fn run(view: View, target: crate::Target, selection: &Selection) -> Re
         View::Inspect => {
             let (client, state) = current.await?;
             crate::inspect::choose(&client, &state, selection).await
+        }
+        View::Settings => {
+            let (client, state) = current.await?;
+            crate::settings::choose(&client, &state, selection).await
         }
         View::Commands => {
             let (client, state) = current.await?;

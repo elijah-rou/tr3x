@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use Ctrl+Comma or /settings for thread preferences, local display settings and model-specific reasoning defaults for new threads.
+
 - Inspect tool results and saved turn diffs with Ctrl+Shift+I or /inspect.
 
 - Copy original messages, code blocks and commands with Ctrl+Shift+C or /copy.

@@ -78,6 +78,19 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
+        id: "t3_settings",
+        title: "Settings…",
+        keywords: "t3 settings preferences defaults model provider access display width status tabs connections machines",
+        args: &["panel", "settings"],
+        layer: true,
+        slash: slash(
+            "settings",
+            "Thread, new threads, display and connections",
+            None,
+        ),
+        ..NONE
+    },
+    Action {
         id: "t3_copy",
         title: "Copy from Thread…",
         keywords: "t3 code block markdown response message command link clipboard",
@@ -371,6 +384,19 @@ mod tests {
                 assert!(slashes.insert(s.name), "{}", s.name);
             }
             assert!(!a.id.is_empty() || a.slash.is_some());
+        }
+    }
+
+    #[test]
+    fn settings_owns_only_the_bare_command() {
+        assert!(handles("settings"));
+        for provider_command in [
+            "settings list",
+            "settings\tset",
+            "settings.toml",
+            "settings-other",
+        ] {
+            assert!(!handles(provider_command));
         }
     }
 

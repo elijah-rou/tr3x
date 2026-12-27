@@ -38,6 +38,7 @@ mod reply;
 mod resume;
 mod rex;
 mod scheme;
+mod settings;
 mod slash;
 mod state;
 mod status;
