@@ -20,6 +20,7 @@ fn actions(thread: &Value, busy: bool, caps: Capabilities, model: &str) -> Vec<I
         row.trailing = trailing;
         rows.push(row);
     };
+    add("settings", "Settings…", "gear", Shortcut("Ctrl+,"));
     add(
         "inspect",
         "Inspect turns…",
@@ -177,7 +178,7 @@ pub async fn choose(client: &Env, state: &ThreadState, selection: &panel::Select
         || inbox::pending_kind(thread).is_some()
         || !state.pending_requests().is_empty();
     let live = Settings::of_thread(&config, state.thread());
-    let settings = for_reply(&key, &config, &live);
+    let settings = crate::settings::for_reply(&key, &config, &live);
     let rows = actions(
         thread,
         busy,
@@ -256,6 +257,9 @@ pub async fn choose(client: &Env, state: &ThreadState, selection: &panel::Select
                 .await;
         }
         "pr" => return crate::pr::open(&key, &block()?, false).await,
+        "settings" => {
+            return crate::settings::choose(client, state, &panel::Selection::default()).await;
+        }
         "inspect" => {
             return crate::inspect::choose(client, state, &panel::Selection::default()).await;
         }
@@ -271,15 +275,6 @@ pub async fn choose(client: &Env, state: &ThreadState, selection: &panel::Select
         _ => unreachable!("unknown control"),
     };
     client.dispatch(t3::command(id, &action)).await.map(drop)
-}
-
-fn for_reply(key: &str, config: &Value, live: &Settings) -> Settings {
-    let mut settings = live.clone();
-    if let Some(draft) = crate::draft::load(key) {
-        draft.over(config, &mut settings);
-        settings.mode.clone_from(&live.mode);
-    }
-    settings
 }
 
 #[cfg(test)]
@@ -359,7 +354,9 @@ mod tests {
         let mut menu = commands(actions(&json!({}), true, caps, "Fast"));
         assert!(menu.items.iter().all(|item| !item.label.starts_with("T3 ")));
         for (query, id) in [
+            ("settings", "settings"),
             ("inspect", "inspect"),
+            ("t3 settings", "settings"),
             ("T3 Inspect", "inspect"),
             ("t3 stop", "stop"),
             ("rename", "rename"),

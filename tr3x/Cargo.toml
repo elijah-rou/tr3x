@@ -24,7 +24,7 @@ unicode-width = "0.2.2"
 unicode-segmentation = "1.12"
 uuid = { version = "1.27.0", features = ["v4"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "tiff", "ico"] }
+tempfile = "3.27.0"
 
 [dev-dependencies]
-tempfile = "3.27.0"
 tokio = { version = "1.53.2", features = ["net"] }

@@ -1450,6 +1450,7 @@ impl Composer {
                 }
             }
             "controls" => self.panel(crate::panel::View::Commands),
+            "settings" => self.panel(crate::panel::View::Settings),
             "inspect" => self.panel(crate::panel::View::Inspect),
             "copy" => self.panel(crate::panel::View::Copy),
             "settle" => self.spawn(lifecycle(Lifecycle::Settle, "Settled")),
@@ -1908,6 +1909,7 @@ fn shortcut(key: KeyEvent) -> Option<crate::panel::View> {
         (CTRL_SHIFT, 'p') | (CTRL, 'g' | 'd') => Some(View::Commands),
         (CTRL_SHIFT, 'c') => Some(View::Copy),
         (CTRL_SHIFT, 'i') => Some(View::Inspect),
+        (CTRL, ',') => Some(View::Settings),
         _ => None,
     }
 }
@@ -2612,6 +2614,7 @@ mod tests {
             ('p', shifted),
             ('c', shifted),
             ('i', shifted),
+            (',', ctrl),
             ('d', ctrl),
             ('g', ctrl),
         ] {
@@ -3134,7 +3137,7 @@ mod tests {
             b.reply
                 .key(KeyEvent::new(KeyCode::Char(c), ctrl | KeyModifiers::SHIFT));
         }
-        for c in ['d', 'g', '.'] {
+        for c in ['d', 'g', '.', ','] {
             b.reply.key(KeyEvent::new(KeyCode::Char(c), ctrl));
         }
         assert_eq!(b.reply.tx.strong_count(), background);

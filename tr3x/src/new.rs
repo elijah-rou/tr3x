@@ -260,22 +260,37 @@ fn folder_root(typed: &str) -> Result<String, String> {
     Ok(path)
 }
 
-/// The settings T3 starts a new thread in this project with: the project's default model,
-/// else the environment's, else the model of the project's latest thread, else the first
-/// enabled model. The runtime mode is the project's or environment's default.
 pub(crate) fn defaults(config: &Value, project: &Value, recent: Option<&Value>) -> Settings {
-    let selection = [
-        &project["defaultModelSelection"],
-        &config["settings"]["defaultModelSelection"],
-        recent.map_or(&Value::Null, |t| &t["modelSelection"]),
-    ]
-    .into_iter()
-    .find(|s| s["instanceId"].is_string() && s["model"].is_string())
-    .cloned();
+    let local = crate::width::settings()
+        .and_then(|settings| crate::settings::new_thread_selection(config, &settings));
+    starting_settings(config, project, recent, local)
+}
+
+fn starting_settings(
+    config: &Value,
+    project: &Value,
+    recent: Option<&Value>,
+    local: Option<Settings>,
+) -> Settings {
     let project_id = project["id"].as_str().unwrap_or_default();
     let mode = models::default_runtime_mode(config, project_id)
         .map(|(m, _)| m.to_string())
         .unwrap_or_else(|_| "full-access".into());
+    let project_model = &project["defaultModelSelection"];
+    let valid = |s: &Value| s["instanceId"].is_string() && s["model"].is_string();
+    if !valid(project_model)
+        && let Some(mut settings) = local
+    {
+        settings.mode = mode;
+        return settings;
+    }
+    let selection = [
+        project_model,
+        &config["settings"]["defaultModelSelection"],
+        recent.map_or(&Value::Null, |t| &t["modelSelection"]),
+    ]
+    .into_iter()
+    .find(|s| valid(s));
     let thread = match selection {
         Some(selection) => json!({"modelSelection": selection, "runtimeMode": mode}),
         None => {
@@ -311,7 +326,14 @@ impl Picked {
             wanted.instance = instance.to_string();
             wanted.model = slug.to_string();
             if wanted.model_entry(config).is_some() {
-                fresh.set_model(config, &format!("{instance}/{slug}"));
+                let id = format!("{instance}/{slug}");
+                fresh.set_model(config, &id);
+                if let Some(local) = crate::width::settings()
+                    && local.get("defaultModel").is_some_and(Value::is_string)
+                    && let Some(defaults) = crate::settings::model_defaults(config, &local, &id)
+                {
+                    fresh.effort = defaults.effort;
+                }
             }
         }
         if let Some(effort) = &self.effort
@@ -562,13 +584,17 @@ impl NewThread {
             },
             Field::Project if id == ADD_FOLDER => self.folder = Some(Folder::new("~/")),
             Field::Project => self.set_project(id),
-            Field::Setting(f) => {
-                self.settings.choose(f, &self.config, id.clone());
-                match f {
-                    pick::Field::Model => self.picked.model = Some(id),
-                    pick::Field::Effort => self.picked.effort = Some(id),
-                    pick::Field::Access => self.picked.mode = Some(id),
-                }
+            Field::Setting(pick::Field::Model) => {
+                self.picked.model = Some(id);
+                self.settings = self.picked.over(self.settings.clone(), &self.config);
+            }
+            Field::Setting(pick::Field::Effort) => {
+                self.settings.effort = Some(id.clone());
+                self.picked.effort = Some(id);
+            }
+            Field::Setting(pick::Field::Access) => {
+                self.settings.mode = id.clone();
+                self.picked.mode = Some(id);
             }
             Field::Workspace => {
                 self.mode = match id.strip_prefix(EXISTING) {
@@ -2142,6 +2168,30 @@ mod tests {
         ];
         ui.set_project("p1".into());
         ui
+    }
+
+    #[test]
+    fn local_model_and_reasoning_override_the_environment_but_leave_project_defaults_alone() {
+        let mut ui = two_projects();
+        ui.config["settings"] = json!({"defaultRuntimeMode":"approval-required",
+            "defaultModelSelection":{"instanceId":"claude","model":"sonnet"}});
+        let local = Settings {
+            instance: "claude".into(),
+            model: "opus".into(),
+            effort: Some("max".into()),
+            ..Default::default()
+        };
+        let project = starting_settings(&ui.config, &ui.projects[0], None, Some(local.clone()));
+        assert_eq!(project.model, "gpt");
+        assert_eq!(project.effort.as_deref(), Some("medium"));
+        let settings = starting_settings(&ui.config, &Value::Null, None, Some(local));
+        assert_eq!(settings.model, "opus");
+        assert_eq!(settings.effort.as_deref(), Some("max"));
+        assert_eq!(settings.mode, "approval-required");
+        assert_eq!(
+            starting_settings(&ui.config, &Value::Null, None, None).model,
+            "sonnet"
+        );
     }
 
     #[test]

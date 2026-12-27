@@ -44,7 +44,7 @@ On Mac, Cmd+Shift+P still opens Rex’s own palette.
 | Project | **Open Project…** (⌃⌘O) picks a project on any machine, then its folder, one of its worktrees, or a new worktree, and opens New Thread's composer there. Needs a Rex app that can ask in its palette (API revision 17). |
 | Fresh session | `/clear` starts the next message in a new provider session, in the same thread. Esc on the empty input keeps the current one. `/clear message` sends that message fresh. |
 | Snooze | `/snooze 1h`, `/snooze 2h`, `/snooze tomorrow`, or **Snooze Thread…** in the palette, which offers a few and takes any time typed in. The way to put a thread away without settling it. |
-| Commands | `/controls` `/copy` `/inspect` `/steer …` `/clear` `/settle` `/unsettle` `/snooze` `/wake` `/pin` `/unpin` `/rename` `/retitle` `/fork` `/archive` `/delete` `/stop` `/force-stop` `/model` `/effort` `/mode` `/open` `/browse` `/diff` `/sim` `/files` `/pr` `/width` `/details` `/status` `/reply` `/update` `/updates`. `/` lists these with the agent's own commands and skills; typing filters, Tab or Enter completes. `$` lists only the skills, and `@` the thread's files and folders, anywhere in a message. A command the thread's machine is too old for isn't listed. |
+| Commands | `/controls` `/copy` `/inspect` `/settings` `/steer …` `/clear` `/settle` `/unsettle` `/snooze` `/wake` `/pin` `/unpin` `/rename` `/retitle` `/fork` `/archive` `/delete` `/stop` `/force-stop` `/model` `/effort` `/mode` `/open` `/browse` `/diff` `/sim` `/files` `/pr` `/width` `/details` `/status` `/reply` `/update` `/updates`. `/` lists these with the agent's own commands and skills; typing filters, Tab or Enter completes. `$` lists only the skills, and `@` the thread's files and folders, anywhere in a message. A command the thread's machine is too old for isn't listed. |
 | Updates | tr3x checks once a day and installs its own updates; `tr3x updates notify` makes it ask first, `tr3x updates off` stops it checking. A tab picks up a new version once nothing's typed in it. When a machine's T3 is behind, Reply says `T3 update · /update`. `/update`, **Update tr3x, T3 and Rex…** in the palette, or `tr3x update` in a terminal lists what's out and installs it on Enter: the T3 Code app downloads its update and restarts to install it, asking first while threads run there (T3 picks them up again after); a machine running T3's background service updates and restarts by itself. A machine running a plain `t3 serve` is updated there. The Rex app on each Mac attached here updates last and relaunches; your tabs keep running (needs Remote Control on in Rex's settings there). `tr3x update --check` only lists. |
 | Keys | ⌃⌘N new thread · ⌃⌘O open a project · ⌃⌘A answer what's waiting · ⌃⌘I go to the thread that needs you · ⌃⌘[ from a subagent to the thread it works for · ⌃⌘] from a thread to its subagent · ⌃⌘T fit the panes to this device · ⌃⌘B open a link, document, diff or simulator beside the thread |
 | Palette | Everything else is in Rex's command palette (⌘⇧P) under **T3 Code**. To give an action a key, add a line like `rex.bind("ctrl+cmd+s", "t3_settle")` to `~/.config/rex/init.lua`. |
@@ -86,6 +86,39 @@ Press Ctrl+Shift+I or enter `/inspect` to search tool calls, outputs and saved d
 ![Turn list](assets/turns.png)
 
 ![Saved turn changes](assets/inspect.png)
+
+## Settings
+
+Press Ctrl+Comma or enter `/settings`. The menu shows the current model and
+machine. Choose a value marked **Current** to go back without saving.
+
+| Choose | What it affects |
+| --- | --- |
+| **Thread** | Model, effort when supported, and access for this T3 thread. During a turn, access is locked and model or effort choices wait for the next message in this installation. |
+| **TR3X** | New thread defaults, chat width, status line, finished turns, Reply layout, idle tabs and updates for this installation. Parked threads remain accessible from Find Thread. |
+| **Connections** | The active machine and other machines known to this installation. Open a thread on another machine to use its settings. |
+
+Manage server-wide preferences in T3 Code. Commands with arguments such as
+`/settings example` still go to the provider.
+
+### New thread defaults
+
+Open **Settings → TR3X → New threads**.
+Choose **Default model**, then **Back to New threads**. If the model offers
+reasoning levels, **Default reasoning** lists the choices reported by T3.
+The installation remembers a separate level for each provider and model.
+Switching models in the composer recalls the saved level. Changes made in
+the composer apply only to that launch.
+
+![New thread defaults in local settings](assets/settings.png)
+
+Choose **Model default** to clear a model’s saved level. If a level disappears,
+TR3X uses the model’s default. Choose **Follow T3 Code** to turn off local
+defaults without forgetting the levels you saved.
+
+Explicit project defaults take priority. When the local model is unavailable
+on a machine, new threads there follow T3 Code. These preferences apply to
+the composer and quick launch. Existing threads keep their settings.
 
 ## Tabs
 
