@@ -105,11 +105,17 @@ machine it's paired with, and draws what T3 says into one Rex session.
   the bottom. Reply growing pushes the conversation up into the scrollback; shrinking under a
   conversation that filled its rows prints the thread again, so no gap is left.
 - Mouse reporting would take drags from Rex's selection and the wheel from the scrollback, so
-  it's on only while Reply has something to click: an approval's or a question's buttons, or
-  the slash menu. The rest of the time the conversation selects and copies like any terminal
-  output, as in Codex and Claude Code. A turn of the wheel turns it off for a moment and a
-  half, or until the next key or request. Tab and `/model` open the model picker, and
-  Backspace takes a picture off.
+  it’s on while Reply has buttons, question paging controls or a slash menu. The rest
+  of the time the conversation selects and copies like any terminal output. Turning
+  the wheel disables mouse reporting for a moment and a half, or until the next
+  key or request. Tab and Shift+Tab cycle between pending
+  buttons and the input. Outside that cycle, Tab opens the model picker when
+  there’s no completion or suggestion. Backspace takes a picture off.
+- Reply wraps the question and each numbered choice. On short screens the chip
+  and blank space give way first. Page Up and Page Down keep the choices visible
+  when they fit. Longer lists page too, repeating the number when a choice
+  continues on the next page. A separate Reply pane asks Rex for the height
+  of the full question and choices.
 - Thread panes also report their resume command to Rex with the Program Resume Protocol
   (OSC 7577, `resume.rs`) whenever Rex provides `OSC7577_TOKEN`, updating `cwd` when the pane
   moves into a worktree (and stripping the token from the environment so child processes

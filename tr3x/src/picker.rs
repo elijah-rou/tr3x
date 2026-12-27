@@ -7,12 +7,51 @@ use std::collections::HashMap;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 use t3client::models;
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
 
 use crate::chat::{BOLD, DIM, RESET, fit};
 use crate::icons::{Icon, Painter};
 use crate::pick::Field;
 
 pub const INVERSE: &str = "\x1b[7m";
+
+pub(crate) fn split_row(text: &str, limit: usize) -> (&str, &str) {
+    let (mut width, mut space) = (0, 0);
+    for (i, cluster) in text.grapheme_indices(true) {
+        if cluster == "\n" || cluster == "\r\n" {
+            return text.split_at(i);
+        }
+        if cluster == " " {
+            space = i;
+        }
+        width += cluster.width();
+        if width > limit && i > 0 {
+            let end = if space > 0 && !text[..space].trim().is_empty() {
+                space
+            } else {
+                i
+            };
+            return text.split_at(end);
+        }
+    }
+    (text, "")
+}
+
+pub(crate) fn wrapped_lines(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for mut line in t3client::transcript::plain(&text.replace('\t', "    ")).lines() {
+        loop {
+            let (head, tail) = split_row(line, width);
+            lines.push(head.to_string());
+            line = tail.trim_start_matches(' ');
+            if line.is_empty() {
+                break;
+            }
+        }
+    }
+    lines
+}
 
 #[derive(Clone, Debug)]
 pub struct Item {
@@ -362,21 +401,41 @@ pub fn buttons(
     let mut spans = Vec::new();
     let mut used = 0;
     for (i, label) in labels.iter().enumerate() {
-        let label = fit(label, width.max(4));
-        let w = unicode_width::UnicodeWidthStr::width(label.as_str());
-        if used > 0 && used + 2 + w > width {
-            lines.push((std::mem::take(&mut line), std::mem::take(&mut spans)));
-            used = 0;
-        }
-        if used > 0 {
-            line.push_str("  ");
-            used += 2;
-        }
         let style = match (focused == Some(i), primary && i == 0) {
             (true, _) => INVERSE,
             (false, true) => BOLD,
             (false, false) => DIM,
         };
+        let w = label.width();
+        if used > 0 && used + 2 + w > width {
+            lines.push((std::mem::take(&mut line), std::mem::take(&mut spans)));
+            used = 0;
+        }
+        if w > width {
+            let number = format!("{} ", i + 1);
+            let (prefix, text) = match label.strip_prefix(&number) {
+                Some(text) => (number.as_str(), text),
+                None => ("", label.as_str()),
+            };
+            let indent = " ".repeat(prefix.len());
+            for (n, part) in wrapped_lines(text, width.saturating_sub(prefix.len()))
+                .iter()
+                .enumerate()
+            {
+                let end = left + prefix.len() + part.width();
+                let row = if n == 0 {
+                    format!("{style}{prefix}{part}{RESET}")
+                } else {
+                    format!("{indent}{style}{part}{RESET}")
+                };
+                lines.push((row, vec![((left + 1, end), i)]));
+            }
+            continue;
+        }
+        if used > 0 {
+            line.push_str("  ");
+            used += 2;
+        }
         line.push_str(&format!("{style}{label}{RESET}"));
         let start = left + 1 + used;
         spans.push(((start, start + w - 1), i));
