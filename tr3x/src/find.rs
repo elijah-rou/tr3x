@@ -259,19 +259,12 @@ pub async fn go_to(key: &str, client: Option<&str>) -> Result<()> {
             let kv: Vec<String> = pairs.iter().map(|(k, v)| format!("{k}={v}")).collect();
             let mut args = vec!["-C", client, "do", "session.select"];
             args.extend(kv.iter().map(String::as_str));
-            let _ = tokio::process::Command::new(&rex.bin)
-                .args(crate::rex::NO_AUTOSTART)
-                .args(&args)
-                .output()
-                .await;
+            rex.run(&args, None).await?;
             Ok(())
         }
         None => rex.client_do("session.select", &pairs).await,
     }
 }
-
-/// The most a Rex prompt lists.
-const PROMPT_ITEMS: usize = 2000;
 
 /// Every thread on every machine, each once, as the finder loads them: the shell's first. Gives
 /// up on a machine that hasn't finished after `wait`, keeping what came.
@@ -345,7 +338,7 @@ fn prompt_items(found: &[Found], now: i64, offset_minutes: i64) -> Vec<Value> {
     order.sort_by_key(|f| (f.group, std::cmp::Reverse(f.when())));
     order
         .into_iter()
-        .take(PROMPT_ITEMS)
+        .take(crate::rex::PROMPT_ITEMS)
         .map(|f| prompt_item(f.key(), &f.thread, f.group, &f.project, now, offset_minutes))
         .collect()
 }

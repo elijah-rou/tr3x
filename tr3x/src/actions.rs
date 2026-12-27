@@ -69,6 +69,15 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
+        id: "t3_commands",
+        title: "Search T3 Commands…",
+        keywords: "t3 search actions command palette thread controls manage settle rename pin snooze fork stop model",
+        args: &["panel", "commands"],
+        layer: true,
+        slash: slash("controls", "Manage this thread", None),
+        ..NONE
+    },
+    Action {
         id: "t3_settle",
         title: "Settle Thread",
         keywords: "t3 done close archive inbox",
@@ -293,6 +302,14 @@ pub fn is_slash(name: &str) -> bool {
     slashes().any(|(s, _)| s.name == name)
 }
 
+pub fn handles(line: &str) -> bool {
+    let name = line.split_whitespace().next().unwrap_or("");
+    ALL.iter().any(|action| {
+        action.slash.as_ref().is_some_and(|s| s.name == name)
+            && (action.args.first() != Some(&"panel") || line == name)
+    })
+}
+
 /// The palette's half, as Lua for `tr3x.lua`.
 pub fn lua() -> String {
     let mut out = String::new();
@@ -336,6 +353,19 @@ mod tests {
                 assert!(slashes.insert(s.name), "{}", s.name);
             }
             assert!(!a.id.is_empty() || a.slash.is_some());
+        }
+    }
+
+    #[test]
+    fn one_command_menu_leaves_removed_commands_to_providers() {
+        for name in ["agents", "visual"] {
+            assert!(!is_slash(name));
+            assert!(!handles(name));
+        }
+        let actions = lua();
+        assert!(actions.contains("t3_commands"));
+        for id in ["t3_visual", "t3_agents", "t3_controls"] {
+            assert!(!actions.contains(id));
         }
     }
 
