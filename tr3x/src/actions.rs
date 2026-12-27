@@ -207,7 +207,11 @@ pub const ALL: &[Action] = &[
         ..NONE
     },
     Action {
-        slash: slash("browse", "Open beside the thread", Some("address or path")),
+        slash: slash(
+            "browse",
+            "Open a link, preview or document",
+            Some("address or path"),
+        ),
         ..NONE
     },
     Action {

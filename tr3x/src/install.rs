@@ -816,25 +816,11 @@ pub async fn doctor() -> Result<()> {
         mark(
             Mark::Warn,
             "No Leaf",
-            "pages still open in terminal-browser; documents, diffs, pull requests and simulators need Leaf",
+            "Rex opens links and HTML on your device. Documents, diffs, pull requests and simulators need Leaf",
         );
         println!(
             "  Optional, for documents, diffs, pull requests and simulators beside a thread: `{}`.",
             crate::leaf::INSTALL
-        );
-    }
-
-    if crate::browse::program().is_some() {
-        step(true, "terminal-browser", "for the browser pane");
-    } else {
-        mark(
-            Mark::Warn,
-            "No terminal-browser",
-            "the browser pane offers to add it",
-        );
-        println!(
-            "  Optional, for pages beside a thread: Enter in the browser pane installs it, or `{}`.",
-            crate::browse::INSTALL
         );
     }
 
