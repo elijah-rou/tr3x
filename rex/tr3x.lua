@@ -164,6 +164,7 @@ local function pick_panel(ctx, view)
   end
   local args = { "panel", view, "--choice", choice }
   local bounds = PANEL
+  if view == "copy" then bounds = NOTICE end
   if view == "commands" then
     local id = choice:match("^([^:]+):")
     if INLINE[id] then
@@ -187,6 +188,7 @@ local function pick_panel(ctx, view)
 end
 
 ASK.t3_commands = function(ctx) return pick_panel(ctx, "commands") end
+ASK.t3_copy = function(ctx) return pick_panel(ctx, "copy") end
 
 -- An action on the focused thread. `opts.client` passes the client that ran it, for an action
 -- that goes to a tab it makes.
@@ -538,6 +540,7 @@ rex.action{
 -- Keys for what you reach for from anywhere (⌃⌘T is bound with Fit to This Device).
 -- Everything else is in the palette under T3 Code and in Reply's `/` commands; bind any of it
 -- yourself in init.lua.
+rex.bind("ctrl+cmd+y", "t3_copy")
 rex.bind("ctrl+cmd+i", "t3_inbox")
 rex.bind("ctrl+cmd+n", "t3_new")
 rex.bind("ctrl+cmd+o", "t3_project")

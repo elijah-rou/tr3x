@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 use t3client::models;
+use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::chat::{BOLD, DIM, RESET, fit};
@@ -15,10 +16,33 @@ use crate::pick::Field;
 
 pub const INVERSE: &str = "\x1b[7m";
 
+pub(crate) fn split_row(text: &str, limit: usize) -> (&str, &str) {
+    let (mut width, mut space) = (0, 0);
+    for (i, cluster) in text.grapheme_indices(true) {
+        if cluster == "\n" || cluster == "\r\n" {
+            return text.split_at(i);
+        }
+        if cluster == " " {
+            space = i;
+        }
+        width += cluster.width();
+        if width > limit && i > 0 {
+            let end = if space > 0 && !text[..space].trim().is_empty() {
+                space
+            } else {
+                i
+            };
+            return text.split_at(end);
+        }
+    }
+    (text, "")
+}
+
 #[derive(Clone, Debug, Default)]
 pub enum Trailing {
     #[default]
     Empty,
+    Shortcut(&'static str),
     Value(String),
 }
 
@@ -26,6 +50,7 @@ impl Trailing {
     pub fn text(&self) -> &str {
         match self {
             Self::Empty => "",
+            Self::Shortcut(keys) => keys,
             Self::Value(value) => value,
         }
     }
@@ -248,6 +273,7 @@ impl Menu {
             let label = fit(&item.label, room - reserve);
             let detail_room = room.saturating_sub(label.width() + 2);
             let (detail, right) = match &item.trailing {
+                Trailing::Shortcut(keys) if keys.len() <= detail_room => (*keys, true),
                 Trailing::Value(value) => (value.as_str(), true),
                 _ => (item.detail.as_str(), self.details_right),
             };
@@ -742,6 +768,18 @@ mod tests {
             kind: crossterm::event::KeyEventKind::Press,
             state: KeyEventState::NONE,
         }
+    }
+
+    #[test]
+    fn a_shortcut_never_loses_its_last_key() {
+        let mut row = Item::new("copy", "Copy…");
+        row.trailing = Trailing::Shortcut("Ctrl+Shift+C");
+        let mut menu = Menu::new(vec![row], None);
+        let mut painter = Painter::default();
+        let mut render = |width| menu.lines(&mut painter, 0, width, 1).join("");
+        let narrow = render(21);
+        assert!(narrow.contains("Copy…") && !narrow.contains("Ctrl"));
+        assert!(render(35).contains("Ctrl+Shift+C"));
     }
 
     #[test]

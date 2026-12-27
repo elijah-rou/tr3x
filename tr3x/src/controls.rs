@@ -12,7 +12,7 @@ use crate::t3::{self, Lifecycle};
 use crate::{panel, status};
 
 fn actions(thread: &Value, busy: bool, caps: Capabilities, model: &str) -> Vec<Item> {
-    use Trailing::Empty;
+    use Trailing::{Empty, Shortcut};
     let mut rows = Vec::new();
     let mut add = |id: &str, label: &str, icon, trailing| {
         let mut row = Item::new(id, label);
@@ -20,6 +20,7 @@ fn actions(thread: &Value, busy: bool, caps: Capabilities, model: &str) -> Vec<I
         row.trailing = trailing;
         rows.push(row);
     };
+    add("copy", "Copy…", "document", Shortcut("Ctrl+Shift+C"));
     add("find", "Find thread…", "folder", Empty);
     if caps.settlement {
         if thread["settledOverride"] == "settled" {
@@ -249,6 +250,7 @@ pub async fn choose(client: &Env, state: &ThreadState, selection: &panel::Select
                 .await;
         }
         "pr" => return crate::pr::open(&key, &block()?, false).await,
+        "copy" => return crate::copy::choose(client, state, &panel::Selection::default()).await,
         "open" | "link" => {
             let url = crate::link::thread(Some(&config), client.id(), id);
             return if choice == "link" {

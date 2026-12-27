@@ -63,6 +63,10 @@ pub(crate) fn palette_prompt(
 }
 
 impl Selection {
+    pub fn native(&self) -> bool {
+        self.items || self.choice.is_some()
+    }
+
     pub async fn select<T: Hash>(
         &self,
         title: &str,
@@ -104,12 +108,14 @@ impl Selection {
 pub enum View {
     #[value(alias = "controls")]
     Commands,
+    Copy,
 }
 
 impl View {
     pub async fn open(self, block: &str, thread: &str) -> Result<()> {
         let (title, name) = match self {
             Self::Commands => ("T3 Commands", "commands"),
+            Self::Copy => ("Copy from Thread", "copy"),
         };
         let rex = crate::rex::Rex::find();
         if rex.reply_picker(block, thread, name).await? {
@@ -146,6 +152,10 @@ pub async fn run(view: View, target: crate::Target, selection: &Selection) -> Re
         View::Commands => {
             let (client, state) = current.await?;
             crate::controls::choose(&client, &state, selection).await
+        }
+        View::Copy => {
+            let (client, state) = current.await?;
+            crate::copy::choose(&client, &state, selection).await
         }
     }
 }
