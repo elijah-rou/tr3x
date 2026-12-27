@@ -20,6 +20,12 @@ fn actions(thread: &Value, busy: bool, caps: Capabilities, model: &str) -> Vec<I
         row.trailing = trailing;
         rows.push(row);
     };
+    add(
+        "inspect",
+        "Inspect turns…",
+        "code",
+        Shortcut("Ctrl+Shift+I"),
+    );
     add("copy", "Copy…", "document", Shortcut("Ctrl+Shift+C"));
     add("find", "Find thread…", "folder", Empty);
     if caps.settlement {
@@ -250,6 +256,9 @@ pub async fn choose(client: &Env, state: &ThreadState, selection: &panel::Select
                 .await;
         }
         "pr" => return crate::pr::open(&key, &block()?, false).await,
+        "inspect" => {
+            return crate::inspect::choose(client, state, &panel::Selection::default()).await;
+        }
         "copy" => return crate::copy::choose(client, state, &panel::Selection::default()).await,
         "open" | "link" => {
             let url = crate::link::thread(Some(&config), client.id(), id);
@@ -349,7 +358,12 @@ mod tests {
         };
         let mut menu = commands(actions(&json!({}), true, caps, "Fast"));
         assert!(menu.items.iter().all(|item| !item.label.starts_with("T3 ")));
-        for (query, id) in [("t3 stop", "stop"), ("rename", "rename")] {
+        for (query, id) in [
+            ("inspect", "inspect"),
+            ("T3 Inspect", "inspect"),
+            ("t3 stop", "stop"),
+            ("rename", "rename"),
+        ] {
             menu.filter = query.into();
             let hits = menu.shown();
             assert_eq!(hits.len(), 1, "{query}");

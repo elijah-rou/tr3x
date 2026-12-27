@@ -1450,6 +1450,7 @@ impl Composer {
                 }
             }
             "controls" => self.panel(crate::panel::View::Commands),
+            "inspect" => self.panel(crate::panel::View::Inspect),
             "copy" => self.panel(crate::panel::View::Copy),
             "settle" => self.spawn(lifecycle(Lifecycle::Settle, "Settled")),
             "unsettle" => self.spawn(lifecycle(Lifecycle::Unsettle, "Back in the inbox")),
@@ -1906,6 +1907,7 @@ fn shortcut(key: KeyEvent) -> Option<crate::panel::View> {
     match (key.modifiers, c.to_ascii_lowercase()) {
         (CTRL_SHIFT, 'p') | (CTRL, 'g' | 'd') => Some(View::Commands),
         (CTRL_SHIFT, 'c') => Some(View::Copy),
+        (CTRL_SHIFT, 'i') => Some(View::Inspect),
         _ => None,
     }
 }
@@ -2587,6 +2589,7 @@ mod tests {
         }
         assert!(matches!(key('P', ctrl | shift), Some(View::Commands)));
         assert!(matches!(key('c', ctrl | shift), Some(View::Copy)));
+        assert!(matches!(key('I', ctrl | shift), Some(View::Inspect)));
         assert!(key('p', KeyModifiers::SUPER | shift).is_none());
         assert!(key('p', ctrl | shift | KeyModifiers::ALT).is_none());
         for c in ['p', 'c', 'i'] {
@@ -2605,7 +2608,13 @@ mod tests {
         b.reply.editor.cursor = 8;
         let ctrl = KeyModifiers::CONTROL;
         let shifted = ctrl | KeyModifiers::SHIFT;
-        for (c, mods) in [('p', shifted), ('c', shifted), ('d', ctrl), ('g', ctrl)] {
+        for (c, mods) in [
+            ('p', shifted),
+            ('c', shifted),
+            ('i', shifted),
+            ('d', ctrl),
+            ('g', ctrl),
+        ] {
             b.reply.key(KeyEvent::new(KeyCode::Char(c), mods));
             assert_eq!(b.reply.editor.string(), text);
             assert_eq!(b.reply.editor.cursor, 8);
@@ -3121,7 +3130,7 @@ mod tests {
         b.reply.editor.insert("hidden");
         b.reply.editor.cursor = 3;
         let ctrl = KeyModifiers::CONTROL;
-        for c in ['c', 'p'] {
+        for c in ['c', 'p', 'i'] {
             b.reply
                 .key(KeyEvent::new(KeyCode::Char(c), ctrl | KeyModifiers::SHIFT));
         }
