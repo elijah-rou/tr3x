@@ -4,40 +4,144 @@ import re
 import sys
 from pathlib import Path
 
-# 0.1.18-nightly.20261223.6670. Ignore minifier renames, keep field names,
-# thresholds, operators and the order in which candidates are compared.
-expected = "417088235a7c6dadeebd4a0fd48d24d8ff592c8e7652ee10633355766d13c3de"
-for path in Path(sys.argv[1]).rglob("*.js"):
-    source = path.read_text()
-    at = source.find(".availableMemoryBytes/")
-    if at < 0:
-        continue
+# 0.1.19-nightly.20261226.6846 (identical logic to 0.1.18-nightly.20261223.6670).
+# Ignore minifier renames, shadowing choices, quote style, and chunk layout;
+# keep field names, thresholds, operators and the order in which candidates are compared.
+EXPECTED = "c90a247de7dfa1b91bb3b71ebaeea1f8d1cb1363a24b8c4cff2a582c70ef66a9"
+
+PROBE_RE = re.compile(
+    r"Promise\.all\(.{0,100}?\.hostResources\(.{0,100}?refresh:(?:!0|true).{0,450}?\}\)\),Date\.now\(\)"
+)
+
+KEEP = frozenset({
+    "function", "let", "const", "var", "for", "of", "in", "if", "else",
+    "continue", "return", "async", "await", "null", "true", "false",
+    "undefined", "Number", "Promise", "AbortSignal", "Date", "Math",
+})
+
+TOKEN_RE = re.compile(
+    r"""(?P<str>"[^"\\]*"|'[^'\\]*'|`[^`\\]*`)"""
+    r"""|(?P<bool>![01]\b)"""
+    r"""|(?P<prop>\.\s*[A-Za-z_$][\w$]*)"""
+    r"""|(?P<key>(?<=[{,])\s*[A-Za-z_$][\w$]*(?=\s*:))"""
+    r"""|(?P<num>\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b)"""
+    r"""|(?P<id>\b[A-Za-z_$][\w$]*\b)"""
+)
+
+
+def extract_function(source: str, at: int) -> str:
     start = source.rfind("function ", 0, at)
-    end = source.find("}var ", at)
-    body = source[start:end + 1]
-    if "cpuUtilization" not in body or "alwaysOn" not in body:
-        continue
-    # The fresh send-time probe supplies the receipt timestamp and weight.
-    probe = re.search(
-        r"Promise\.all\(.{0,100}?\.hostResources\(.{0,100}?refresh:!0.{0,450}?\}\)\),Date\.now\(\)",
-        source[end:end + 4000],
-    )
-    if not probe:
-        sys.exit("T3 fresh host resource probe changed. Review tr3x/src/new/balance.rs.")
-    body += probe.group()
-    names = {}
+    if start < 0:
+        return ""
+    open_brace = source.find("{", start)
+    if open_brace < 0:
+        return ""
+    depth = 0
+    quote = None
+    escaped = False
+    for i in range(open_brace, len(source)):
+        ch = source[i]
+        if quote:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+            continue
+        if ch in ('"', "'", "`"):
+            quote = ch
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return source[start : i + 1]
+    return ""
 
-    def rename(match):
-        word = match.group()
-        if len(word) > 2 or word in ("if", "of"):
+
+def normalize(code: str) -> str:
+    """Normalize local/module identifiers in one snippet without leaking names across snippets."""
+    names: dict[str, str] = {}
+    counter = 0
+
+    def fresh(word: str) -> str:
+        nonlocal counter
+        slot = f"_{counter}"
+        counter += 1
+        names[word] = slot
+        return slot
+
+    def repl(match: re.Match[str]) -> str:
+        if match.group("str") is not None:
+            return '"' + match.group("str")[1:-1] + '"'
+        if match.group("bool") is not None:
+            return "true" if match.group("bool") == "!0" else "false"
+        if (
+            match.group("prop") is not None
+            or match.group("key") is not None
+            or match.group("num") is not None
+        ):
+            return match.group()
+        word = match.group("id")
+        if word in KEEP:
             return word
-        return names.setdefault(word, f"_{len(names)}")
+        # Allocate a fresh slot on new lexical bindings so shadowing vs fresh names hash identically.
+        before = code[: match.start()].rstrip()
+        after = code[match.end() :].lstrip()
+        if re.search(r"\b(?:let|const|var)$", before) or (
+            before.endswith("async") and after.startswith("=>")
+        ):
+            return fresh(word)
+        return names[word] if word in names else fresh(word)
 
-    normalized = re.sub(r"\b[A-Za-z_$][\w$]*\b", rename, body)
-    digest = hashlib.sha256(normalized.encode()).hexdigest()
-    if digest != expected:
-        sys.exit(f"T3 ranking changed ({digest}). Review tr3x/src/new/balance.rs before updating the fingerprint.")
+    return TOKEN_RE.sub(repl, code)
+
+
+def fingerprint(body: str, probe: str) -> str:
+    normalized = f"{normalize(body)}\n{normalize(probe)}"
+    return hashlib.sha256(normalized.encode()).hexdigest()
+
+
+def locate(root: Path) -> tuple[str, str]:
+    files = sorted(root.rglob("*.js"))
+    body = ""
+    body_source = ""
+    for path in files:
+        source = path.read_text()
+        at = source.find(".availableMemoryBytes/")
+        while at >= 0:
+            candidate = extract_function(source, at)
+            if "cpuUtilization" in candidate and "alwaysOn" in candidate:
+                body = candidate
+                body_source = source
+                break
+            at = source.find(".availableMemoryBytes/", at + 1)
+        if body:
+            break
+    if not body:
+        sys.exit("Could not locate T3's load balancer. Check the client bundle and tr3x/src/new/balance.rs.")
+
+    probe_match = PROBE_RE.search(body_source)
+    if not probe_match:
+        for path in files:
+            probe_match = PROBE_RE.search(path.read_text())
+            if probe_match:
+                break
+    if not probe_match:
+        sys.exit("T3 fresh host resource probe changed. Review tr3x/src/new/balance.rs.")
+    return body, probe_match.group()
+
+
+def main() -> None:
+    body, probe = locate(Path(sys.argv[1]))
+    digest = fingerprint(body, probe)
+    if digest != EXPECTED:
+        sys.exit(
+            f"T3 ranking changed ({digest}). Review tr3x/src/new/balance.rs before updating the fingerprint."
+        )
     print("T3 ranking unchanged")
-    break
-else:
-    sys.exit("Could not locate T3's load balancer. Check the client bundle and tr3x/src/new/balance.rs.")
+
+
+if __name__ == "__main__":
+    main()
