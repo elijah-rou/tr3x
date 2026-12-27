@@ -1450,6 +1450,7 @@ impl Composer {
                 }
             }
             "controls" => self.panel(crate::panel::View::Commands),
+            "copy" => self.panel(crate::panel::View::Copy),
             "settle" => self.spawn(lifecycle(Lifecycle::Settle, "Settled")),
             "unsettle" => self.spawn(lifecycle(Lifecycle::Unsettle, "Back in the inbox")),
             "wake" => self.spawn(lifecycle(Lifecycle::Wake, "Awake")),
@@ -1904,6 +1905,7 @@ fn shortcut(key: KeyEvent) -> Option<crate::panel::View> {
     const CTRL_SHIFT: KeyModifiers = CTRL.union(KeyModifiers::SHIFT);
     match (key.modifiers, c.to_ascii_lowercase()) {
         (CTRL_SHIFT, 'p') | (CTRL, 'g' | 'd') => Some(View::Commands),
+        (CTRL_SHIFT, 'c') => Some(View::Copy),
         _ => None,
     }
 }
@@ -2584,6 +2586,7 @@ mod tests {
             assert!(matches!(key(c, ctrl), Some(View::Commands)));
         }
         assert!(matches!(key('P', ctrl | shift), Some(View::Commands)));
+        assert!(matches!(key('c', ctrl | shift), Some(View::Copy)));
         assert!(key('p', KeyModifiers::SUPER | shift).is_none());
         assert!(key('p', ctrl | shift | KeyModifiers::ALT).is_none());
         for c in ['p', 'c', 'i'] {
@@ -2602,7 +2605,7 @@ mod tests {
         b.reply.editor.cursor = 8;
         let ctrl = KeyModifiers::CONTROL;
         let shifted = ctrl | KeyModifiers::SHIFT;
-        for (c, mods) in [('p', shifted), ('d', ctrl), ('g', ctrl)] {
+        for (c, mods) in [('p', shifted), ('c', shifted), ('d', ctrl), ('g', ctrl)] {
             b.reply.key(KeyEvent::new(KeyCode::Char(c), mods));
             assert_eq!(b.reply.editor.string(), text);
             assert_eq!(b.reply.editor.cursor, 8);
@@ -3118,8 +3121,7 @@ mod tests {
         b.reply.editor.insert("hidden");
         b.reply.editor.cursor = 3;
         let ctrl = KeyModifiers::CONTROL;
-        {
-            let c = 'p';
+        for c in ['c', 'p'] {
             b.reply
                 .key(KeyEvent::new(KeyCode::Char(c), ctrl | KeyModifiers::SHIFT));
         }

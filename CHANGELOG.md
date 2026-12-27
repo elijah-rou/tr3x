@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Copy original messages, code blocks and commands with Ctrl+Shift+C or /copy.
+
 - Search T3 commands and manage the focused thread from Reply with Ctrl+Shift+P, Ctrl+G or Ctrl+D.
 
 ## 0.3.1
