@@ -413,10 +413,6 @@ rex.action{
   run = function(ctx) tr3x({}, { "reopen", "--client", ctx.client_id }) end,
 }
 
--- The thread's changes, pull request, simulator, links, HTML previews and documents, or an
--- address or path typed in, beside the thread: pages in terminal-browser, the rest in Leaf.
--- Rex opens a clicked link on the device it's clicked on and
--- doesn't tell tr3x, so this is how a link gets to the pane.
 rex.action{
   name = "t3_browse",
   title = "Open…",
