@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read wrapped questions and answer choices in Reply. Page through long answers and use Tab or Shift+Tab to return to your draft.
+
 ## 0.3.1
 
 - **Native session restoration (OSC 7577) and live theme switching (OSC 11).** Conversation panes now report signed OSC 7577 resume commands so Rex restores live T3 threads directly across server restarts instead of dropping to a bare shell. Reply also watches Rex 1.1.0+'s asynchronous OSC 11 background replies and redraws immediately when switching light/dark themes.
