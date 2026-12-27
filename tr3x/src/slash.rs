@@ -404,7 +404,14 @@ fn ours(caps: &Value) -> Vec<Entry> {
             Some(cap) if caps.is_object() => caps[*cap] == true,
             _ => true,
         })
-        .map(|(s, _)| Entry::new(Kind::Rex, s.name, s.description, s.hint))
+        .map(|(s, _)| {
+            let description = if s.name == "update" && crate::state::INSTALLATION.get().is_some() {
+                "Manual update"
+            } else {
+                s.description
+            };
+            Entry::new(Kind::Rex, s.name, description, s.hint)
+        })
         .collect()
 }
 
@@ -762,8 +769,7 @@ pub struct Slash {
     theirs: Option<String>,
     /// Project roots by id, for threads without a worktree, from the shell the pane reads.
     roots: Arc<Mutex<HashMap<String, String>>>,
-    /// Whether tr3x's own commands are listed: not before there's a thread to run them on.
-    no_rex: bool,
+    new_thread: bool,
     /// The machine `@` asks for paths, and what to call when it answers, so the pane draws.
     /// Without one, `@` lists nothing.
     searcher: Option<(Arc<Env>, Wake)>,
@@ -941,10 +947,9 @@ impl Slash {
         });
     }
 
-    /// The menu for a new thread's first message: the provider's commands and skills only.
     pub fn for_new(projects: &[Value]) -> Slash {
         let mut slash = Slash {
-            no_rex: true,
+            new_thread: true,
             ..Slash::default()
         };
         slash.set_projects(projects);
@@ -1071,8 +1076,9 @@ impl Slash {
                     (Some(c), Some(t)) => entries_with(c, t, &roots, caps, fetched.as_ref()),
                     _ => entries(&Value::Null, &Value::Null, &roots, caps),
                 };
-                if self.no_rex {
-                    self.entries.retain(|e| e.kind != Kind::Rex);
+                if self.new_thread {
+                    self.entries
+                        .retain(|e| e.kind != Kind::Rex || e.name == "update");
                 }
                 if q.1 == '$' {
                     self.entries.retain(|e| e.kind == Kind::Skill);
@@ -1527,13 +1533,31 @@ mod tests {
     }
 
     #[test]
-    fn a_new_thread_lists_the_project_folders_commands_without_rexs() {
+    fn a_new_thread_lists_update_and_the_project_folders_commands() {
         let config = config();
         let thread = json!({"projectId": "p", "modelSelection": {"instanceId": "claude"}});
         let mut s = Slash::for_new(&[json!({"id": "p", "workspaceRoot": "/repo"})]);
         s.sync(&typed("/"), Some(&config), Some(&thread), &Value::Null);
         let listed: Vec<&str> = s.entries.iter().map(|e| e.name.as_str()).collect();
-        assert_eq!(listed, vec!["deploy", "repo-skill"]);
+        assert_eq!(listed, vec!["update", "deploy", "repo-skill"]);
+    }
+
+    #[test]
+    fn a_new_thread_can_still_pick_the_providers_update() {
+        let mut config = config();
+        config["providers"][0]["slashCommands"] = json!([{"name": "update"}]);
+        let thread = thread(None);
+        let mut slash = Slash::for_new(&[]);
+        let mut editor = typed("/update");
+        slash.sync(&editor, Some(&config), Some(&thread), &Value::Null);
+        assert_eq!(slash.selected().unwrap().kind, Kind::Rex);
+        slash.key(&mut editor, press(KeyCode::Down));
+        assert_eq!(slash.selected().unwrap().kind, Kind::Command);
+        assert!(matches!(
+            slash.key(&mut editor, press(KeyCode::Enter)),
+            Key::Send
+        ));
+        assert!(slash.is_theirs(editor.string().trim()));
     }
 
     #[test]
